@@ -6313,6 +6313,37 @@ function empPayKind(e){const p=e.kind==='payment'?(S.payments||[]).find(x=>x.id=
   h=h.slice(0,a)+box+h.slice(b+18);
   return h.replace('<div class="muted" style="margin-bottom:6px">Salary earned and advances are under HR → Employee ledgers; this list is every payment made to this person.</div>','<div class="muted" style="margin-bottom:6px">Every payment made to this person is listed below. Salary earned and leave are under HR → Employee ledgers.</div>')}catch(e){console.error('emp ledger',e)}return h}})();
 
+/* ============ V18.4 · Finance holds Inv & Loans and Paid on behalf; employee ledgers include what they paid on the company's behalf ============ */
+(function(){const m=MODS.find(x=>x.id==='finance');if(m){[['agents','Paid on behalf'],['invest','Inv & Loans']].forEach(k=>{if(!m.kids.some(x=>x[0]===k[0]))m.kids.push(k)})}})();
+
+// One statement per employee: every payment to him, money he received from others (Paid on behalf), salary / profit,
+// what he spent or passed on for the company, and the cash left with him after each entry.
+function empStatement(pid,F){const d=who(pid)||{},ag=(S.agents||[]).find(a=>a.dir===pid)||null,inR=x=>(!F.f||x>=F.f)&&(!F.t||x<=F.t),inPj=p=>!F.ps||!F.ps.length||F.ps.includes(p||'NONE');
+  const pays=(S.payments||[]).filter(p=>p.payee===pid&&!p.void);const rows=[];
+  ledgerRows(pid).forEach(e=>{if(!(+e.dr))return;const k=empPayKind(e);rows.push({date:e.date,label:ledgerLabel(e),where:ledgerWhere(e),project:e.project||null,recv:+e.dr,sp:k==='cash'?0:+e.dr,spKind:k,out:0,src:'pay',e})});
+  if(ag){const near=(a,b)=>Math.abs(daysBetween(a,b))<=3;
+    (S.agentFunds||[]).filter(x=>x.agent===ag.id&&!pays.some(p=>Math.abs(p.amount-x.amount)<1&&near(p.date,x.date))).forEach(x=>rows.push({date:x.date,label:`Received from ${x.from||'—'}${x.ref?' · '+x.ref:''}`,where:'Paid on behalf',project:x.project||null,recv:+x.amount||0,sp:0,out:0,src:'agfund'}));
+    (S.agentBills||[]).filter(x=>x.agent===ag.id).forEach(x=>rows.push({date:x.date,label:x.toAgent?`Given to ${(agentById(x.toAgent)||{}).name||x.toAgent}`:`Paid${x.partyName?' to '+x.partyName:''}${x.head?' · '+x.head:''}${x.desc?' · '+x.desc:''}`,where:x.project?(proj(x.project).name||x.project):'Paid on behalf',project:x.project||null,recv:0,sp:0,out:+x.amount||0,src:'agbill'}));
+    (S.agentFunds||[]).filter(f=>f.agent!==ag.id&&f.fromAgent===ag.id&&!(S.agentBills||[]).some(b=>b.agent===ag.id&&b.toAgent===f.agent&&Math.abs(b.amount-f.amount)<1&&near(b.date,f.date))).forEach(f=>rows.push({date:f.date,label:`Given to ${(agentById(f.agent)||{}).name||f.agent}`,where:'Paid on behalf',project:null,recv:0,sp:0,out:+f.amount||0,src:'agbill'}))}
+  (S.spends||[]).filter(x=>x.emp===pid&&x.status==='Accepted'&&x.source!=='own').forEach(x=>rows.push({date:x.date,label:`Spent · ${x.cat||''}${x.desc?' · '+x.desc:''}`,where:x.project?(proj(x.project).name||x.project):'',project:x.project||null,recv:0,sp:0,out:+x.amount||0,src:'spend'}));
+  rows.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(b.recv-a.recv));
+  const net=r=>r.recv-r.sp-r.out,inF=r=>inPj(r.project)&&inR(r.date);
+  const bf=F.f?rows.filter(r=>r.date<F.f&&inPj(r.project)).reduce((s,r)=>s+net(r),0):0,shown=rows.filter(inF),allNet=rows.reduce((s,r)=>s+net(r),0);
+  return{ag,rows:shown,bf,allNet,sum:k=>shown.reduce((s,r)=>s+r[k],0),sumKind:k=>shown.filter(r=>r.spKind===k).reduce((s,r)=>s+r.sp,0)}}
+
+(function(){if(typeof partyLedgerTable!=='function')return;const t0=partyLedgerTable;partyLedgerTable=function(pid){
+  const d=who(pid)||{};if(!(isK(d,'Employee')&&!isK(d,'Vendor')&&!isK(d,'Contractor')))return t0.apply(this,arguments);
+  const F=ledgerFiltered(pid);if(F===null||(F&&F.error)||!F||!Array.isArray(F.rows))return t0.apply(this,arguments);
+  try{const st=empStatement(pid,F),recv=st.sum('recv'),sal=st.sumKind('sal'),prof=st.sumKind('profit'),out=st.sum('out'),cash=st.bf+recv-sal-prof-out;
+    const k=(l,v,sub)=>`<div class="kpi"><div class="lbl">${l}</div><div class="v">${rs(v)}</div>${sub?`<small class="muted">${sub}</small>`:''}</div>`;
+    const kp=`<div class="kpis" style="margin-bottom:8px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">${k('Total payments received',recv,F.f?'in this period':'')}${k('Against salary / incentive',sal)}${k('Against profit',prof)}${k('Spent on company’s behalf',out,st.ag?'incl. Paid on behalf':'Accepted spending')}${k(cash>=0?'Cash in hand':'Company owes him',Math.abs(cash),(F.f?'b/f '+num(st.bf)+' + ':'')+'received − salary − profit − spent')}</div>`;
+    let rec='';if(st.ag){const t=agentTotals(st.ag.id),ours=st.allNet,diff=Math.round(t.bal-ours);
+      const all=empStatement(pid,{f:'',t:'',ps:[]}).rows,salP=all.reduce((s,r)=>s+r.sp,0),spd=all.filter(r=>r.src==='spend').reduce((s,r)=>s+r.out,0),other=diff-salP-spd;
+      rec=`<div class="note ${diff?'':'good'}" style="margin-bottom:8px">Paid on behalf shows <b>${rs(t.bal)}</b> with ${esc(st.ag.name)}; this ledger shows <b>${rs(ours)}</b> (all dates). ${diff===0?'They agree ✓':`The difference of <b>${rs(diff)}</b> is: ${[salP?`salary / profit paid to him ${rs(salP)} (Paid on behalf counts it as company cash)`:'',spd?`site spending in MYSCON not in his sheet ${rs(spd)}`:''].filter(Boolean).join(', ')||'—'}${Math.round(other)?`, and <b>${rs(other)}</b> not explained: an entry in one place only, worth checking`:''}.`}</div>`}
+    let run=st.bf;
+    const tbl=`<div class="tw"><table><thead><tr><th>Date</th><th>Entry</th><th>Project / head</th><th class="n">Received</th><th class="n">Salary / profit</th><th class="n">Spent for company</th><th class="n">Cash in hand</th></tr></thead><tbody>${F.f?`<tr><td>${fmtD(F.f)}</td><td><b>Brought forward</b></td><td></td><td></td><td></td><td></td><td class="n"><b>${num(st.bf)}</b></td></tr>`:''}${st.rows.map(r=>{run+=r.recv-r.sp-r.out;return`<tr${r.e&&r.e.kind==='undisclosed'?' class="muted"':''}><td>${fmtD(r.date)}</td><td>${esc(r.label)}${r.src==='agfund'||r.src==='agbill'?' <span class="pill" title="From Paid on behalf">PoB</span>':''}</td><td>${esc(r.where||'')}</td><td class="n">${r.recv?num(r.recv):''}</td><td class="n">${r.sp?num(r.sp)+(r.spKind==='profit'?' <small class="muted">profit</small>':''):''}</td><td class="n">${r.out?num(r.out):''}</td><td class="n">${num(run)}</td></tr>`}).join('')||'<tr><td colspan="7" class="empty">No entries.</td></tr>'}</tbody></table></div>`;
+    return ledgerFilterBar(F)+kp+rec+tbl}catch(e){console.error('employee statement',e);return t0.apply(this,arguments)}}})();
+
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){
   try{const t=localStorage.getItem(KEY);S=t?JSON.parse(t):seed()}catch(e){S=seed()}

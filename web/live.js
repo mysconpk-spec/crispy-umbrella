@@ -71,7 +71,34 @@
     authLog(ev);
     if (ev === 'SIGNED_OUT' && L.uid) { L.uid = null; showLogin('You were signed out of MYSCON on this device (by you or by Admin). Sign in again to continue.'); }   // only Sign out, or Admin, ends a login
   });
-  window.signOut = async () => { try { localStorage.setItem('myscon-authlog', JSON.stringify([{ t: Date.now(), ev: 'pressed Sign out' }])); } catch (e) {} try { if (L.push) await L.push.off(); } catch (e) {} await sb.auth.signOut(); location.reload(); };   // this phone stops getting the person's notifications
+  // Sign out always works, with or without signal: the server is told when it can be reached, and this phone forgets the login either way
+  const upTo = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((ok) => setTimeout(ok, ms))]);
+  window.signOut = async () => {
+    try { localStorage.setItem('myscon-authlog', JSON.stringify([{ t: Date.now(), ev: 'pressed Sign out' }])); } catch (e) {}
+    L.ended = true; try { showWait('Signing out…'); } catch (e) {}
+    const net = navigator.onLine !== false;   // with no signal there is nothing to wait for
+    if (net) await upTo(L.push && L.push.off(), 2500);   // this phone stops getting the person's notifications
+    if (net) await upTo(sb.auth.signOut(), 3000); else sb.auth.signOut().catch(() => {});
+    try { Object.keys(localStorage).filter((k) => /^sb-.+-auth-token/.test(k) || /^myscon-(prof|cg):/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
+    try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (e) {}
+    location.replace(location.pathname);
+  };
+  // Refresh: the newest version of MYSCON / MYSapp and the newest data, in one press
+  window.appRefresh = async () => {
+    if (navigator.onLine === false) { toast('No internet connection. Refresh when there is signal.', 'bad'); return; }
+    try { showWait('Getting the latest version…'); } catch (e) {}
+    try {
+      const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+      if (reg) {
+        await upTo(reg.update(), 10000);
+        const nw = reg.installing || reg.waiting;
+        if (nw) await upTo(new Promise((ok) => { if (nw.state === 'activated') return ok(); nw.addEventListener('statechange', () => { if (nw.state === 'activated' || nw.state === 'redundant') ok(); }); }), 20000);
+      }
+    } catch (e) {}
+    try { const m = $('splashMsg'); if (m) m.textContent = 'Getting the latest data…'; } catch (e) {}
+    try { await upTo(saveCache(), 3000); } catch (e) {}
+    location.replace(location.pathname + (location.search || ''));
+  };
 
   /* ---------------- loading ---------------- */
   async function fetchAll(build) {

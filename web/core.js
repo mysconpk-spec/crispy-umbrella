@@ -5430,7 +5430,7 @@ window.p_groups=function(){const ce=role()==='CEO',f=S.ui.cgF||'all',q=(S.ui.cgQ
     <span class="wa-row"><span class="wa-pv">${l?((typeof cgMine==='function'?cgMine(l,cgMe()):l.from===cgMe())&&l.kind!=='sys'&&!(l.meta&&l.meta.imported)?'<span class="wa-tick">✓</span> ':'')+esc((c.kind!=='dm'&&l.kind!=='sys'&&!(typeof cgMine==='function'?cgMine(l,cgMe()):l.from===cgMe())?(l.fromName||'').split(' ')[0]+': ':'')+cgPreview(l)):esc(c.kind==='dm'?'Say hello':'No messages yet')}</span>${muted(c)?'<span title="Muted">🔕</span>':''}${c.unread?`<span class="wa-bd">${c.unread}</span>`:''}</span></span></button>`}).join('');
   const menu=S.ui.cgMenu?`<div class="wa-menu" role="menu">${ce?`<button onclick="S.ui.cgMenu=0;cgEdit()">👥 New group</button>`:''}${['VN','CT'].includes(role())?'':`<button onclick="S.ui.cgMenu=0;cgNewChat()">💬 New chat</button>`}
     ${cgPushLive()&&LIVE.push.state()==='granted'?`<button onclick="S.ui.cgMenu=0;cgPushTest()">🔔 Send a test notification</button>`:''}
-    ${['VN','CT'].includes(role())?'':`<button onclick="S.ui.cgMenu=0;go('chat')">🗂️ Older project chats</button>`}<button onclick="S.ui.cgMenu=0;cgToMenu()">☰ MYSCON menu</button>${typeof window.appRefresh==='function'?`<button onclick="S.ui.cgMenu=0;appRefresh()">⟳ Refresh: latest version and data</button>`:''}${typeof window.signOut==='function'&&window.LIVE&&LIVE.uid?`<button onclick="S.ui.cgMenu=0;signOut()">🚪 Sign out</button>`:''}</div>`:'';
+    <button onclick="S.ui.cgMenu=0;cgToMenu()">☰ MYSCON menu</button>${typeof window.appRefresh==='function'?`<button onclick="S.ui.cgMenu=0;appRefresh()">⟳ Refresh: latest version and data</button>`:''}${typeof window.signOut==='function'&&window.LIVE&&LIVE.uid?`<button onclick="S.ui.cgMenu=0;signOut()">🚪 Sign out</button>`:''}</div>`:'';
   const side=`<aside class="wa-list"><div class="wa-top">${typeof modeSwitchHTML==='function'?modeSwitchHTML():''}<b>${S.ui.cgTab==='updates'?'Updates':'MYSapp'}</b><button class="wa-ib" onclick="S.ui.cgMenu=!S.ui.cgMenu;render()" aria-label="More">⋮</button></div>${menu}
    ${cgPushNote()}${S.ui.cgTab==='updates'?cgUpdates():`<input class="wa-search" placeholder="Search" aria-label="Search chats" value="${esc(S.ui.cgQ||'')}" oninput="S.ui.cgQ=this.value;render();const i=document.querySelector('.wa-search');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
    <div class="wa-filt">${[['all','All'],['unread','Unread'],['groups','Groups']].map(([k,l])=>`<button class="${f===k?'on':''}" onclick="setUi('cgF','${k}')">${l}</button>`).join('')}</div>
@@ -6273,6 +6273,9 @@ async function saCreate(){if(!window.LIVE||!LIVE.admin){toast('Works in the live
   if(!b.full_name||!/^[a-z][a-z0-9.]{2,40}$/.test(b.login_id)||!/^[A-Z0-9]{2,5}$/.test(b.code)){toast('Fill the name, a login ID (letters and dots) and a 2–5 letter code.','bad');return}
   if(!b.emp_id){const d={id:nid('E'),type:'Employee',name:b.full_name,kinds:[],project:b.projects[0]||P(),regBy:actorName(),regDate:TODAY};S.dir.push(d);if(LIVE.flushNow)await LIVE.flushNow();b.emp_id=d.id}
   const r=await LIVE.admin(b);if(r){S.ui.saList=null;render();toast('Login registered for '+b.full_name+'. They sign in with '+b.login_id+' and the default password.')}}
+
+/* ---------- the old project Chat module is retired: MYSapp replaces it (its old messages stay in the database) ---------- */
+(function(){const c=PAGES.find(x=>x[0]==='chat');if(c)c[2]=[];if(typeof ROLE_ORDER==='object')Object.values(ROLE_ORDER).forEach(a=>{if(Array.isArray(a)){const i=a.indexOf('chat');if(i>=0)a.splice(i,1)}})})();
 
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){

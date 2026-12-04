@@ -7,12 +7,15 @@ const SHELL = ['./', 'index.html', 'core.css', 'core.js', 'live.js', 'config.js'
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 self.addEventListener('install', (e) => {
   // every file fresh from the server (not the browser's own copy), so one version never mixes with another
-  e.waitUntil(caches.open(V).then((c) => Promise.all(SHELL.map((f) => fetch(new Request(f, { cache: 'reload' })).then((r) => { if (r.ok) return c.put(f, r); }).catch(() => {})))));
+  e.waitUntil(caches.open(V).then((c) => Promise.all(SHELL.map((f) => fetch(new Request(f, { cache: 'reload' })).then(clean).then((r) => { if (r.ok) return c.put(f, r); }).catch(() => {})))));
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V && k !== 'myscon-fonts').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+// Cloudflare shortens addresses (mysapp.html → mysapp, index.html → /). A page saved after such a redirect is refused by the
+// browser when it opens the app, so it is saved as a plain copy without the redirect.
+const clean = (r) => (r && r.redirected ? r.blob().then((b) => new Response(b, { status: 200, statusText: 'OK', headers: r.headers })) : r);
 const fromNet = (req, keep) => fetch(req).then((r) => { if (r.ok && keep) { const c = r.clone(); caches.open(keep).then((x) => x.put(req, c)); } return r; });
 self.addEventListener('fetch', (e) => {
   const req = e.request; if (req.method !== 'GET') return;
@@ -24,8 +27,9 @@ self.addEventListener('fetch', (e) => {
   if (u.origin !== location.origin) return;   // Supabase (data, logins, files) always goes to the internet
   if (u.pathname.endsWith('/sw.js')) return;
   if (req.mode === 'navigate') {   // opening MYSapp / MYSCON: the saved page at once, even with ?g=… from a notification
-    const page = /mysapp\.html$/.test(u.pathname) ? 'mysapp.html' : 'index.html';
-    e.respondWith(caches.open(V).then((c) => c.match(page)).then((hit) => hit || fromNet(req, V)).catch(() => fromNet(req, V)));
+    const page = /\/mysapp(\.html)?$/.test(u.pathname) ? 'mysapp.html' : /\/(index(\.html)?)?$/.test(u.pathname) ? 'index.html' : null;
+    if (!page) return;   // any other page: straight from the internet
+    e.respondWith(caches.open(V).then((c) => c.match(page)).then((hit) => (hit && !hit.redirected ? hit : fetch(req))).catch(() => fetch(req)));
     return;
   }
   e.respondWith(caches.open(V).then((c) => c.match(req, { ignoreSearch: true })).then((hit) => hit || fromNet(req, V).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || Response.error()))));

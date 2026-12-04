@@ -445,8 +445,8 @@ function onBill(inp){
 function pPurchase(){
   const r=role(),auth=CREDIT_AUTH.includes(r);
   if(!S.ui.pmode){
-    const mine=S.pos.filter(o=>o.project===P()).sort((a,b)=>b.ts-a.ts).slice(0,12);
-    const dem=S.demands.filter(d=>d.project===P()&&d.status==='Open');
+    const mine=S.pos.filter(o=>inP(o.project)).sort((a,b)=>b.ts-a.ts).slice(0,12);
+    const dem=S.demands.filter(d=>inP(d.project)&&d.status==='Open');
     return head('Purchase','Choose how this purchase is being made.')+
     `<div class="choice"><button onclick="pmode('cash')"><span class="lbl">Local purchase</span><b>Cash</b><span>Bought at site from cash in hand, or sent for payment through the app. Bill photo required.</span></button>
      <button onclick="pmode('credit')"><span class="lbl">${auth?'Place purchase order':'Request a purchase order'}</span><b>Credit</b><span>${auth?'Order goes straight to the vendor login and email.':'Your request goes to the Project Director to approve and place.'}</span></button></div>
@@ -714,7 +714,7 @@ function saVerify(k,id){if(k==='bill'){const b=S.bills.find(x=>x.id===id);b.stOK
 }
 const isStore=()=>['ST','SA','PD','CEO'].includes(role());
 function stRecv(){
-  const open=S.pos.filter(o=>o.project===P()&&o.kind==='credit'&&['Placed','Acknowledged','Dispatched','Partly received'].includes(o.status));
+  const open=S.pos.filter(o=>inP(o.project)&&o.kind==='credit'&&['Placed','Acknowledged','Dispatched','Partly received'].includes(o.status));
   return`<section class="panel"><header><h3>Purchase orders due for delivery</h3><span class="muted">Direct-to-site orders are received by the store rep at site and handed to the Site Incharge</span></header>
   ${open.length?`<div class="list">${open.map(o=>`<div class="item"><div class="h"><b>${poNo(o)} · ${esc(who(o.vendor).name)}</b><span class="row">${pill(o.status)}<span class="pill ${o.delivery==='site'?'warn':'acc'}">${o.delivery==='site'?'Direct to site':'To store'}</span></span></div>
    <div class="tw"><table><thead><tr><th>Material</th><th class="n">Ordered</th><th class="n">Received</th><th>Receive now</th><th>Quality</th></tr></thead><tbody>${o.items.map(i=>{const rc=o.received[i.mat]||0;return`<tr><td>${esc(mat(i.mat).name)}</td><td class="n">${num(i.qty)}</td><td class="n">${num(rc)}</td><td><input type="number" min="0" class="gr-${o.id}" data-mat="${i.mat}" value="${i.qty-rc}" aria-label="Receive qty"></td><td><select class="gq-${o.id}" data-mat="${i.mat}" aria-label="Quality"><option>OK</option><option>Sub-standard</option></select></td></tr>`}).join('')}</tbody></table></div>
@@ -767,7 +767,7 @@ function issueMat(){const p=P(),m=document.getElementById('isMat').value,q=+docu
   if(!m){toast('Nothing in store to issue.','bad');return}if(!(q>0)){toast('Enter a quantity.','bad');return}if(q>bal(p,m,'store')){toast('Not enough in store.','bad');return}
   const tp=document.getElementById('isProj')?.value||p;move(tp,m,q,'store',to,'ISS');if(role()==='SA')S.moves[S.moves.length-1].pendingST=true;render();toast(`Issued ${num(q)} ${mat(m).unit} ${mat(m).name} to ${locName(to)}.`)}
 function stRet(){
-  const r=S.returns.filter(x=>x.project===P()).sort((a,b)=>b.ts-a.ts);
+  const r=S.returns.filter(x=>inP(x.project)).sort((a,b)=>b.ts-a.ts);
   return`<section class="panel"><header><h3>Returns from site</h3><span class="muted">Unconfirmed returns are escalated to PD to decide custody</span></header>
   ${r.length?`<div class="tw"><table><thead><tr><th>No.</th><th>Submitted</th><th>Item</th><th>Status</th><th></th></tr></thead><tbody>${r.map(x=>`<tr><td class="mono">${x.id}</td><td>${fmtTs(x.ts)}</td><td>${x.kind==='tool'?esc(S.tools.find(t=>t.id===x.tool)?.name):esc(mat(x.mat).name)+' '+num(x.qty)+' '+mat(x.mat).unit}</td><td>${pill(x.status)}${x.decision?` <span class="muted">${esc(x.decision)}</span>`:''}</td><td>${x.status==='Awaiting store'&&isStore()?`<button class="btn sm good" onclick="confirmReturn('${x.id}')">Confirm received</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No returns.</div>'}</section>`;
 }
@@ -851,7 +851,7 @@ function acPR(){
   const bills=S.bills.filter(b=>b.payee===payee).sort((a,b)=>b.date<a.date?-1:1);
   const pays=S.payments.filter(p=>p.payee===payee).sort((a,b)=>b.date<a.date?-1:1);
   const openBills=bills.filter(b=>{const paid=S.prs.filter(r=>r.against===b.id&&r.status==='Paid').reduce((s,r)=>s+r.amount,0)+S.payments.filter(p=>p.billRef===b.id).reduce((s,p)=>s+p.amount,0)+S.payments.filter(p=>p.mode==='Cash in hand'&&p.ref===b.ref).reduce((s,p)=>s+p.amount,0);return paid<b.amount});
-  const list=S.prs.filter(x=>x.project===P()&&!hideCeo(x)).sort((a,b)=>b.id<a.id?-1:1);
+  const list=S.prs.filter(x=>inP(x.project)&&!hideCeo(x)).sort((a,b)=>b.id<a.id?-1:1);
   const canMake=['AC','PD','CEO','GM'].includes(role());
   return`<div class="grid g2">
   <section class="panel"><header><h3>New Payment Requisition</h3><span class="mono muted">${'PR-'+String((S.seq.PR||0)+1).padStart(4,'0')}</span></header>
@@ -6276,6 +6276,24 @@ async function saCreate(){if(!window.LIVE||!LIVE.admin){toast('Works in the live
 
 /* ---------- the old project Chat module is retired: MYSapp replaces it (its old messages stay in the database) ---------- */
 (function(){const c=PAGES.find(x=>x[0]==='chat');if(c)c[2]=[];if(typeof ROLE_ORDER==='object')Object.values(ROLE_ORDER).forEach(a=>{if(Array.isArray(a)){const i=a.indexOf('chat');if(i>=0)a.splice(i,1)}})})();
+
+/* ============ V18.2 · "All projects" in the top bar: every project the person is authorised for, at once ============ */
+// Lists cover all of them. Pages that work one project at a time (site reports, store, wages, QS, Site Admin, gallery)
+// show a row of the person's projects to pick from; P() stays the project used for new entries.
+function inP(p){return S.ui.projAll?myProjects().includes(p):p===P()}
+const ONE_PROJ_PAGES=['site','store','wages','qs','jco','gallery','accounts'];
+(function(){const s0=setProject;window.setProject=setProject=function(v){if(v==='ALL'){S.ui.projAll=true;S.ui.draft=null;render();return}S.ui.projAll=false;return s0.apply(this,arguments)}})();
+function projPick(p){S.ui.project=p;S.ui.draft=null;render()}
+(function(){const h0=head;head=function(t,sub,right){let h=h0.apply(this,arguments);if(S.ui.projAll){const lbl=esc(proj(P()).name);h=h.replace(`<div class="lbl">${lbl}</div>`,`<div class="lbl">All projects${ONE_PROJ_PAGES.includes(S.ui.page)?' · showing '+lbl:''}</div>`)}return h}})();
+(function(){const r0=render;window.render=render=function(){const out=r0.apply(this,arguments);try{
+  const sel=document.getElementById('projSel'),mp=myProjects();
+  if(sel&&mp.length>1&&!sel.querySelector('option[value="ALL"]')){sel.insertAdjacentHTML('afterbegin',`<option value="ALL">All my projects (${mp.length})</option>`)}
+  if(sel){if(S.ui.projAll&&mp.length>1)sel.value='ALL';else if(S.ui.projAll){S.ui.projAll=false}}
+  const main=document.getElementById('main');
+  if(main&&S.ui.projAll&&ONE_PROJ_PAGES.includes(S.ui.page)&&!main.querySelector('.projpick')){
+    const ps=prjOrdered?prjOrdered(mp):mp;const strip=`<div class="projpick" role="group" aria-label="Project for this page"><span>This page works one project at a time:</span>${ps.map(p=>`<button class="${p===P()?'on':''}" onclick="projPick('${p}')">${esc(typeof prjShort==='function'?prjShort(p):proj(p).name)}</button>`).join('')}</div>`;
+    const mt=main.querySelector('.modtabs');if(mt)mt.insertAdjacentHTML('afterend',strip);else main.insertAdjacentHTML('afterbegin',strip)}}catch(e){console.error('all projects',e)}return out}})();
+(function(){if(typeof document==='undefined'||!document.head)return;const st=document.createElement('style');st.textContent='.projpick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;padding:8px 10px;border:1px dashed var(--line,#c9d4e5);border-radius:10px;background:var(--surface,#fff)}.projpick span{font-size:13px;opacity:.75;margin-right:4px}.projpick button{border:1px solid var(--line,#c9d4e5);background:transparent;border-radius:16px;padding:5px 12px;cursor:pointer;font:inherit;font-size:13px}.projpick button.on{background:#0b3a8f;color:#fff;border-color:#0b3a8f}';document.head.appendChild(st)})();
 
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){

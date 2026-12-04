@@ -1,20 +1,34 @@
-/* MYSCON service worker: lets phones install the app and open it quickly.
-   Always tries the network first so a new version shows up straight away. */
-const V = 'myscon-v17-7';
-const SHELL = ['./', 'index.html', 'core.css', 'core.js', 'live.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/logo.png', 'mysapp.html', 'mysapp.webmanifest', 'icons/mysapp-192.png', 'icons/mysapp-512.png', 'icons/mysapp-maskable-512.png', 'icons/mysapp-96.png'];
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))));
-  self.clients.claim();
+/* MYSCON service worker: lets phones install the app and open it at once, with or without internet.
+   The app's files are kept on the phone and opened from there straight away (no waiting for the network).
+   A new version is downloaded in the background when it is published; the next opening uses it.
+   (The publishing step sets V to a new value for every release, so phones always notice a new version.) */
+const V = 'myscon-v17-8';
+const SHELL = ['./', 'index.html', 'core.css', 'core.js', 'live.js', 'config.js', 'supabase.min.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/logo.png', 'mysapp.html', 'mysapp.webmanifest', 'icons/mysapp-192.png', 'icons/mysapp-512.png', 'icons/mysapp-maskable-512.png', 'icons/mysapp-96.png'];
+const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+self.addEventListener('install', (e) => {
+  // every file fresh from the server (not the browser's own copy), so one version never mixes with another
+  e.waitUntil(caches.open(V).then((c) => Promise.all(SHELL.map((f) => fetch(new Request(f, { cache: 'reload' })).then((r) => { if (r.ok) return c.put(f, r); }).catch(() => {})))));
+  self.skipWaiting();
 });
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V && k !== 'myscon-fonts').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+const fromNet = (req, keep) => fetch(req).then((r) => { if (r.ok && keep) { const c = r.clone(); caches.open(keep).then((x) => x.put(req, c)); } return r; });
 self.addEventListener('fetch', (e) => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(
-    fetch(e.request)
-      .then((r) => { const c = r.clone(); caches.open(V).then((x) => x.put(e.request, c)); return r; })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match('index.html')))
-  );
+  const req = e.request; if (req.method !== 'GET') return;
+  const u = new URL(req.url);
+  if (FONTS.test(req.url)) {   // the letters' style: kept once, then never waited for
+    e.respondWith(caches.open('myscon-fonts').then((c) => c.match(req).then((hit) => hit || fetch(req).then((r) => { if (r.ok || r.type === 'opaque') c.put(req, r.clone()); return r; }))).catch(() => new Response('', { headers: { 'Content-Type': 'text/css' } })));
+    return;
+  }
+  if (u.origin !== location.origin) return;   // Supabase (data, logins, files) always goes to the internet
+  if (u.pathname.endsWith('/sw.js')) return;
+  if (req.mode === 'navigate') {   // opening MYSapp / MYSCON: the saved page at once, even with ?g=… from a notification
+    const page = /mysapp\.html$/.test(u.pathname) ? 'mysapp.html' : 'index.html';
+    e.respondWith(caches.open(V).then((c) => c.match(page)).then((hit) => hit || fromNet(req, V)).catch(() => fromNet(req, V)));
+    return;
+  }
+  e.respondWith(caches.open(V).then((c) => c.match(req, { ignoreSearch: true })).then((hit) => hit || fromNet(req, V).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || Response.error()))));
 });
 
 /* v17: notifications for groups and chats, like WhatsApp (they arrive even when MYSCON is closed) */

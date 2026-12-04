@@ -10,6 +10,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Prepare the files
+        run: |
+          set -e
+          # the sign-in / data library, served from myscon.pages.dev itself (one place, kept on the phone with the app)
+          curl -sfL https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js -o web/supabase.min.js
+          test $(wc -c < web/supabase.min.js) -gt 50000
+          # every release gets its own version, so each phone notices it and saves the new files
+          ver="myscon-$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
+          sed -i "s/^const V = '[^']*';/const V = '$ver';/" web/sw.js
+          grep -q "const V = '$ver';" web/sw.js
+          echo "VERSION=$ver" >> $GITHUB_ENV
       - name: Publish to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
@@ -18,9 +29,9 @@ jobs:
           command: pages deploy web --project-name=myscon --branch=main --commit-dirty=true
       - name: Check the live site has this version
         run: |
-          want=$(grep -o "myscon-v[0-9-]*" web/sw.js | head -1)
+          want="$VERSION"
           for i in 1 2 3 4 5 6; do
-            got=$(curl -s "https://myscon.pages.dev/sw.js?t=$(date +%s)" | grep -o "myscon-v[0-9-]*" | head -1)
+            got=$(curl -s "https://myscon.pages.dev/sw.js?t=$(date +%s)" | grep -o "const V = '[^']*'" | cut -d"'" -f2)
             echo "live: $got  wanted: $want"
             [ "$got" = "$want" ] && exit 0
             sleep 10

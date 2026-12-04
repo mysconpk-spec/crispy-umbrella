@@ -123,7 +123,7 @@
     return rows.concat((await fetchDirPublic(since)).filter((r) => !have.has(r.id)));
   }
   async function loadAll() { syncTs = ''; return buildState(await withDir(await fetchRecords(), null)); }
-  async function buildState(rows) {
+  async function buildState(rows, offline) {
     const s = { ver: 6, seq: {}, akeys: [], set: {}, rates: {}, cash: {}, appr: [], trash: {} }; const salaries = {};
     ARR.forEach((c) => (s[c] = []));
     snap = {};
@@ -138,7 +138,8 @@
     });
     s.dir.forEach((d) => { if (salaries[d.id]) d.salary = salaries[d.id].salary; });
     s.locs = [];
-    if ((L.roles || []).some((x) => ['PD', 'CEO'].includes(x))) {
+    if (offline) { s.appr = []; try { const a = JSON.parse(localStorage.getItem('myscon-appr:' + L.uid) || 'null'); if (a && a.day === TODAY) s.appr = a.list || []; } catch (e) {} }   // from the saved copy: the network parts follow in the background (moreLater)
+    else if ((L.roles || []).some((x) => ['PD', 'CEO'].includes(x))) {
       const { data: lc } = await sb.from('staff_locations').select('id,emp,att_id,ts,lat,lng,acc').order('id', { ascending: false }).limit(1000);
       s.locs = (lc || []).map((x) => ({ id: 'LC-' + x.id, att: x.att_id, emp: x.emp, ts: new Date(x.ts).getTime(), lat: x.lat, lng: x.lng, acc: Math.round(x.acc || 0) }));
     }
@@ -146,7 +147,7 @@
     s.emails.sort((a, b) => b.ts - a.ts);
     s.audit.sort((a, b) => b.ts - a.ts);
     s.bankImports.sort((a, b) => a.ts - b.ts);
-    s.appr = await loadAppr();
+    if (!offline) { s.appr = await loadAppr(); try { localStorage.setItem('myscon-appr:' + L.uid, JSON.stringify({ day: TODAY, list: s.appr })); } catch (e) {} }
     return s;
   }
   /* ---------- the saved copy on this device: sign-in shows it at once, then fetches only what changed ---------- */
@@ -167,7 +168,7 @@
     if (!c || c.key !== accessKey(prof) || !c.ts || !Array.isArray(c.snap) || Date.now() - (c.saved || 0) > 14 * 864e5) return null;
     const rows = c.snap.map(([k, j]) => { const i = k.indexOf('|'); return { coll: k.slice(0, i), id: k.slice(i + 1), data: JSON.parse(j) }; });
     syncTs = c.ts;
-    return buildState(rows);
+    return buildState(rows, true);
   }
   // what changed on the server since the saved copy: new and edited records, and records deleted or no longer visible to me
   async function syncDelta() {
@@ -239,6 +240,11 @@
     const { data } = await sb.from('approvals').select('day,role,amount,ref').eq('day', TODAY);
     return (data || []).map((a) => ({ date: a.day, by: a.role, amount: +a.amount, ref: a.ref }));
   }
+  async function moreLater() {
+    try { const a = await loadAppr(); S.appr = a; try { localStorage.setItem('myscon-appr:' + L.uid, JSON.stringify({ day: TODAY, list: a })); } catch (e) {} } catch (e) {}
+    if ((L.roles || []).some((x) => ['PD', 'CEO'].includes(x))) { try { const { data: lc, error } = await sb.from('staff_locations').select('id,emp,att_id,ts,lat,lng,acc').order('id', { ascending: false }).limit(1000);
+      if (!error) S.locs = (lc || []).map((x) => ({ id: 'LC-' + x.id, att: x.att_id, emp: x.emp, ts: new Date(x.ts).getTime(), lat: x.lat, lng: x.lng, acc: Math.round(x.acc || 0) })); } catch (e) {} }
+  }
   async function loadProfiles() {
     if (!['CEO', 'PD', 'GM', 'AC'].includes(L.role)) return;
     const { data } = await sb.from('profiles').select('*').order('full_name');
@@ -291,6 +297,18 @@
 
   // the login this phone saved (who it is), read without waiting for the network
   const storedLogin = () => { try { const k = Object.keys(localStorage).find((x) => /^sb-.+-auth-token$/.test(x)); if (!k) return null; const v = JSON.parse(localStorage.getItem(k) || 'null'); const u = v && (v.user || (v.currentSession && v.currentSession.user)); return u && u.id ? { uid: u.id, email: u.email, meta: u.user_metadata || {} } : null; } catch (e) { return null; } };
+  // MYSapp opens on the chat list from this phone's saved chats, with or without internet; MYSCON's data joins a moment later
+  async function quickChats(roles) {
+    let ui = {}; try { ui = JSON.parse(localStorage.getItem('myscon-ui-' + L.uid) || '{}'); } catch (e) {}
+    const role0 = roles.includes(ui.role) ? ui.role : roles[0];
+    if (typeof PAGES === 'undefined' || !PAGES.some((p) => p[0] === 'groups' && p[2].includes(role0))) return false;
+    S = await buildState([], true); L.projects = []; L.allProjects = false; L.quick = true;
+    S.ui = Object.assign({ page: 'dashboard', tab: {} }, ui, { pmode: null, draft: null, cbd: null, role: role0, page: 'groups', cgRoom: '', cgTab: 'chats', project: ui.project || null });
+    window.__cgHome = 1;
+    startGroups();   // reads the saved chats at once; new messages follow from the internet
+    showApp(); render();
+    return true;
+  }
   async function start() {
     let session = null, se = null, prof = null, error = null;
     const st = storedLogin(); let fast = null;
@@ -333,9 +351,19 @@
     const roles = prof.roles && prof.roles.length ? prof.roles : [prof.role];
     Object.assign(L, { ledgers: !!prof.ledgers, uid: session.user.id, name: prof.full_name, code: prof.code, role: roles[0], roles, vendor: prof.vendor_id, contractor: prof.contractor_id, emp: prof.emp_id, loginId: prof.login_id, email: session.user.email });
     L.cacheKey = accessKey(prof);
+    let quick = false;
+    if (fast && !roles.includes('CT') && !/[?&](g|page)=/.test(location.search) && (window.MYSAPP || (() => { try { return typeof cgHomeWanted === 'function' && cgHomeWanted(); } catch (e) { return false; } })())) {
+      try { quick = await quickChats(roles); } catch (e) { console.warn('MYSapp quick open', e); quick = false; }
+      if (quick) await new Promise((ok) => setTimeout(ok, 40));   // let the phone draw the chat list before the big unpacking
+    }
+    const quickUi = quick ? S.ui : null;
     let fromCache = null;
     try { fromCache = await loadFromCache(prof); } catch (e) { fromCache = null; }
-    if (fromCache) S = fromCache;
+    if (fromCache) { S = fromCache; if (quickUi) S.ui = quickUi; }
+    else if (quick) {   // the chats are already showing: the rest of MYSCON loads behind them, never the sign-in page
+      try { S = await loadAll(); S.ui = quickUi; cacheDirty = true; saveCache(); }
+      catch (e) { authLog('erp later', e && e.message); window.addEventListener('online', () => { if (!S.ui.cgRoom) location.reload(); }, { once: true }); return; }
+    }
     else {
       $('loginMsg').textContent = 'Loading your projects… (first time on this device: this takes a while, next time it is quick)'; showWait('Loading your projects… (first time on this device: this takes a while, next time it is quick)');
       try { S = await loadAll(); } catch (e) { showLogin('Could not load data: ' + e.message); return; }
@@ -344,11 +372,13 @@
     const all = S.projects.filter((p) => p.active !== false).map((p) => p.id);
     L.projects = roles.some((r) => STAFF_ALL.includes(r)) || (prof.projects || []).includes('ALL') ? all : (prof.projects || []).filter((p) => all.includes(p));
     L.allProjects = L.projects.length === all.length;
+    if (!quick) {
     let ui = {};
     try { ui = JSON.parse(localStorage.getItem('myscon-ui-' + L.uid) || '{}'); } catch (e) {}
     S.ui = Object.assign({ page: 'dashboard', tab: {} }, ui, { pmode: null, draft: null, cbd: null });
     if (!roles.includes(S.ui.role)) S.ui.role = roles[0];
-    try { const canChat = typeof PAGES !== 'undefined' && PAGES.some((p) => p[0] === 'groups' && p[2].includes(S.ui.role));
+    }
+    if (!quick) try { const canChat = typeof PAGES !== 'undefined' && PAGES.some((p) => p[0] === 'groups' && p[2].includes(S.ui.role));
       if (canChat && !/[?&](g|page)=/.test(location.search) && (window.MYSAPP || (typeof cgHomeWanted === 'function' && cgHomeWanted()))) { S.ui.page = 'groups'; S.ui.cgRoom = ''; S.ui.cgTab = 'chats'; window.__cgHome = 1; } } catch (e) {}
     if ((session.user.user_metadata || {}).default_pw) setTimeout(() => window.changePw(true), 1200);
     if (roles.includes('CT')) await loadPortal();
@@ -357,18 +387,21 @@
     if (!S.dir.some((d) => d.id === S.ui.prPayee)) S.ui.prPayee = (S.dir.find((d) => ['Vendor', 'Contractor', 'Employee'].includes(d.type)) || {}).id;
     if (!S.dir.some((d) => d.id === S.ui.ledger)) S.ui.ledger = (S.dir.find((d) => ['Vendor', 'Contractor'].includes(d.type)) || {}).id;
     ensureCash();
-    if (['CEO','ADM'].includes(prof.role) && !L.projects.length) S.ui.page = 'users';
-    startPeople(); startGroups(); startPush(); if (/[?&](g|page)=/.test(location.search)) { openFromUrl(location.href); history.replaceState(null, '', location.pathname); }
+    if (['CEO','ADM'].includes(prof.role) && !L.projects.length && !quick) S.ui.page = 'users';
+    startPeople(); if (!quick) startGroups(); startPush(); if (/[?&](g|page)=/.test(location.search)) { openFromUrl(location.href); history.replaceState(null, '', location.pathname); }
     if (L.ended) return;   // the login was ended while opening: stay on the sign-in page
     showApp();
     fillAs();
-    render();
+    const typing = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName) && !document.getElementById('modalRoot').innerHTML;
+    if (!(quick && typing)) render();   // someone already typing in a chat is not interrupted
+    L.quick = false;
+    if (fromCache) moreLater().then(() => refreshView(false)).catch(() => {});
     loadProfiles().then(() => { fillAs(); refreshView(false); }).catch(() => {});   // the user list follows a moment later
     runChecks();
     popAlerts();
     showCeoActs();
     if (fromCache) {   // bring the saved copy up to date in the background
-      syncDelta().then((n) => { if (n) { ensureCash(); refreshView(false); } }).catch(() => { toast('Could not check for new data. It will update when the connection is back.', 'bad'); });
+      syncDelta().then((n) => { if (n) { ensureCash(); refreshView(false); } }).catch(() => { if (navigator.onLine !== false) toast('Could not check for new data. It will update when the connection is back.', 'bad'); });
     }
     subscribe();
     setInterval(() => { if (runChecks()) { render(); popAlerts(); } }, 1800000);
@@ -730,21 +763,25 @@
   /* ---------------- groups (v17): staff, vendors and contractors; text, voice, files, payment requests ---------------- */
   let cgList = [], cgMsgs = [], cgPeople = {}, cgTimer = null; const cgUrl = {};
   const toCg = (r) => ({ id: r.id, room: r.room, from: r.sender, fromName: r.sender_name, text: r.body, kind: r.kind || 'text', file: r.file_path, fileName: r.file_name, mime: r.mime, meta: r.meta || null, ts: new Date(r.ts).getTime() });
-  async function cgLoadGroups() { const { data } = await sb.from('chat_groups').select('*').order('name'); cgList = (data || []).map((g) => ({ id: g.id, name: g.name, project: g.project, kind: g.kind, members: g.members || [], active: g.active, ts: g.ts })); }
+  async function cgLoadGroups() { const { data, error } = await sb.from('chat_groups').select('*').order('name'); if (error) throw error; cgList = (data || []).map((g) => ({ id: g.id, name: g.name, project: g.project, kind: g.kind, members: g.members || [], active: g.active, ts: g.ts })); }
   const cgCacheKey = () => 'myscon-cg:' + L.uid;
   let cgSaveT = null;
   function cgSaveCache() { clearTimeout(cgSaveT); cgSaveT = setTimeout(() => { try { const keep = cgMsgs.filter((m) => !m.tmp).sort((a, b) => b.ts - a.ts).slice(0, 1500).map((m) => Object.assign({}, m, { local: undefined }));
       localStorage.setItem(cgCacheKey(), JSON.stringify({ g: cgList, m: keep, r: cgReads })); } catch (e) { try { localStorage.removeItem(cgCacheKey()); } catch (x) {} } }, 1500); }
   async function startGroups() {
-    try { const c = JSON.parse(localStorage.getItem(cgCacheKey()) || 'null'); if (c) { cgList = c.g || []; cgMsgs = c.m || []; cgReads = c.r || {}; refreshView(false); } } catch (e) {}   // instant, from this phone
+    if (!startGroups.read) try { startGroups.read = 1; const c = JSON.parse(localStorage.getItem(cgCacheKey()) || 'null'); if (c) { cgList = c.g || []; cgMsgs = c.m || []; cgReads = c.r || {}; refreshView(false); } } catch (e) {}   // instant, from this phone
     try {
       await cgLoadGroups();
-      const { data } = await sb.from('chat_messages').select('*').or('room.like.cg:%,room.like.dm:%').order('ts', { ascending: false }).limit(4000);   // newest by date (imported history has old dates)
-      cgMsgs = (data || []).reverse().map(toCg);
+      const { data, error: me } = await sb.from('chat_messages').select('*').or('room.like.cg:%,room.like.dm:%').order('ts', { ascending: false }).limit(4000);   // newest by date (imported history has old dates)
+      if (me) throw me;   // no internet: the saved chats stay as they are
+      const pend = cgMsgs.filter((m) => m.tmp);   // messages still being sent stay on screen
+      cgMsgs = (data || []).reverse().map(toCg).concat(pend);
       try { const { data: rd } = await sb.from('chat_reads').select('*').limit(10000); (rd || []).forEach(cgSetRead); } catch (e) {}
       [...new Set(cgMsgs.map((m) => m.room))].forEach((room) => { const n = maxOther(room); if (n) cgMark(room, n, 0); });   // these reached this phone
       cgSaveCache();
-    } catch (e) { console.warn('groups', e); return; }
+    } catch (e) { console.warn('groups', e);   // no internet now: try again when it is back (and every 30 s), keeping the saved chats on screen
+      let once = false; const again = () => { if (once) return; once = true; window.removeEventListener('online', again); clearTimeout(t); startGroups(); };
+      const t = setTimeout(again, 30000); window.addEventListener('online', again); return; }
     sb.channel('myscon-groups').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (p) => {
       if (!/^(cg|dm):/.test(String(p.new.room || ''))) return; const m = toCg(p.new); if (cgMsgs.some((x) => x.id === m.id)) return;
       cgMsgs = cgMsgs.filter((x) => !(x.tmp && x.room === m.room && x.from === m.from && x.kind === m.kind && x.text === m.text)); cgMsgs.push(m); cgSaveCache();
@@ -994,6 +1031,7 @@
   const coreRender = window.render;
   window.render = function () {
     if (!S || !S.ui) return;
+    if (L.quick || S.ui.page === 'groups') { coreRender(); return; }   // MYSapp chats need no project
     if (!S.ui.project && !['VN', 'CT', 'CEO'].includes(role())) {
       $('rail').innerHTML = '';
       $('main').innerHTML = '<div class="note">You are not assigned to any project yet. Ask the CEO to add you to a project.</div>';

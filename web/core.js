@@ -5436,6 +5436,7 @@ window.p_groups=function(){const ce=role()==='CEO',f=S.ui.cgF||'all',q=(S.ui.cgQ
    ${['VN','CT'].includes(role())&&!ce?'':`<button class="wa-fab" onclick="${ce?'cgFab()':'cgNewChat()'}" aria-label="New chat" title="New chat">+</button>`}`}
    <nav class="wa-nav" aria-label="MYSapp"><button class="${S.ui.cgTab!=='updates'?'on':''}" onclick="S.ui.cgTab='chats';render()"><span class="wa-ni">💬${all.reduce((n,c)=>n+c.unread,0)?`<i>${all.reduce((n,c)=>n+c.unread,0)}</i>`:''}</span>Chats</button>
     <button class="${S.ui.cgTab==='updates'?'on':''}" onclick="S.ui.cgTab='updates';render()"><span class="wa-ni">🏗️</span>Updates</button>
+    <button onclick="hrOpen()" title="Attendance and leave"><span class="wa-ni">🕘${typeof hrNeedsMark==='function'&&hrNeedsMark()?'<i>!</i>':''}</span>HR</button>
     <button onclick="cgToMenu()" title="Open MYSCON ERP"><span class="wa-ni"><img src="icons/icon-192.png" alt="" onerror="this.replaceWith(document.createTextNode('🏢'))"></span>ERP</button></nav></aside>`;
   return`<div class="wa ${id?'open':''}">${side}<section class="wa-conv">${id?cgConv(id):`<div class="wa-empty"><div><img src="icons/mysapp-192.png" alt="" style="width:72px;height:72px;border-radius:18px" onerror="this.remove()"><br><b>MYSapp</b><p>Groups, chats, voice messages, photos, bills and payment requests, in one place.</p></div></div>`}</section></div>`};
 function cgPushNote(){if(!cgPushLive())return'';const st=LIVE.push.state();if(st==='granted')return'';
@@ -5945,6 +5946,89 @@ function spAdd(){if(role()!=='CEO')return;const g=k=>document.getElementById(k).
   const id=nextProjId(),o={id,name,city,active:true};if(parent){o.parent=parent;if(prj(parent).owner)o.owner=prj(parent).owner}else if(typeof projOwner==='function')o.owner='MYS';
   S.projects.push(o);S.cash=S.cash||{};if(!S.cash[id])S.cash[id]={project:id,cashier:'',inHand:0,tx:[]};if(window.LIVE&&LIVE.projects&&!LIVE.projects.includes(id))LIVE.projects.push(id);
   S.audit.unshift({id:nid('AU'),ts:Date.now(),t:`${actorName()} added project ${id} ${name}${parent?' under '+parent:''}`});render();toast(`${id} added.`)}
+
+/* ============ V17.8 · HR in MYSapp: Present (with location), Absent (leave for today), Record (leaves and attendance) ============ */
+// The HR button in MYSapp's bottom bar. Uses the same attendance and leave records as My HR, so salary and HR reports follow it.
+function hrTodayAtt(emp){return(S.staffAtt||[]).find(a=>a.emp===emp&&a.date===TODAY)||null}
+function hrTodayLeave(emp){return(S.leaves||[]).find(l=>l.emp===emp&&l.status!=='Rejected'&&l.from<=TODAY&&l.to>=TODAY)||null}
+function hrNeedsMark(){try{const emp=myEmp();if(!emp)return false;const res=terms(emp).resident;return!hrTodayAtt(emp)&&!hrTodayLeave(emp)&&(res||!isOff(TODAY))}catch(e){return false}}
+function hrOpen(){const emp=myEmp();
+  if(!emp){modal(`<h3>HR</h3><p>Your login is not linked to a staff record yet, so attendance cannot be marked. Ask Admin / CEO to link it in Users & Roles.</p><div class="row"><button class="btn" onclick="closeModal()">Close</button></div>`);return}
+  const a=hrTodayAtt(emp),lv=hrTodayLeave(emp),d=who(emp),off=!terms(emp).resident&&isOff(TODAY);
+  const status=a&&a.status!=='Absent'?`<div class="note good">✅ Present today · arrived ${esc(a.arrival||'')}${a.leaving?' · left '+esc(a.leaving):''} · ${a.inside?'location confirmed at site':'<b>outside the site area</b>'}</div>`
+    :lv?`<div class="note">📝 ${esc(ltype(lv.type))} leave for today · <b>${esc(lv.status)}</b></div>`:off?'<div class="note">Today is your weekly off.</div>':'<div class="note warn">Attendance not marked yet today.</div>';
+  const big='style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px;font-size:17px;font-weight:700;border-radius:10px;margin:6px 0"';
+  modal(`<h3 style="margin-bottom:2px">HR · ${fmtD(TODAY)}</h3><div class="muted" style="margin-bottom:8px">${esc(d.name||'')}${d.project?' · '+esc(proj(d.project).name):''}</div>${status}
+   <button class="btn pri" ${big} ${a||lv?'disabled':''} onclick="hrPresent()">✅ PRESENT</button>
+   ${a&&a.status!=='Absent'&&!a.leaving?`<button class="btn" style="width:100%;margin:2px 0 6px" onclick="hrLeaving()">🏁 Mark leaving time now</button>`:''}
+   <button class="btn bad" ${big} ${a&&a.status!=='Absent'||lv?'disabled':''} onclick="hrAbsent()">❌ ABSENT</button>
+   <button class="btn" ${big} onclick="hrRecord()">📋 RECORD</button>
+   <div class="muted" style="font-size:12px;margin-top:6px">Present shares your location once, to confirm you are at the site. Only Admin / CEO and PD see the exact place.</div>
+   <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn" onclick="closeModal()">Close</button></div>`)}
+
+// location: asked from the phone; if location is switched off or refused, the person is shown how to turn it on, then tries again
+function hrLocHelp(kind){const installed=window.matchMedia&&matchMedia('(display-mode: standalone)').matches;
+  modal(`<h3>📍 Location is needed to mark Present</h3>
+   ${kind==='denied'?`<p>Location is <b>blocked</b> for MYSCON on this phone. Turn it on once:</p><ol style="padding-left:20px;line-height:1.7">${installed?'<li>Press and hold the <b>MYSapp</b> icon on your home screen → <b>App info</b>.</li><li><b>Permissions</b> → <b>Location</b> → <b>Allow</b>.</li>':'<li>Tap the <b>⋮</b> menu (or the icon left of the address) → <b>Site settings</b>.</li><li><b>Location</b> → <b>Allow</b>.</li>'}<li>Come back and press <b>Try again</b>.</li></ol>`
+     :`<p>The phone's <b>location (GPS) is switched off</b> or no position could be found.</p><ol style="padding-left:20px;line-height:1.7"><li>Swipe down from the top of the screen and tap <b>Location</b> to switch it on (if the phone offers <b>Turn on</b>, tap it).</li><li>Step outside or near a window if you are deep inside a building.</li><li>Press <b>Try again</b>.</li></ol>`}
+   <div class="row"><button class="btn pri" onclick="hrPresent()">Try again</button><button class="btn" onclick="hrOpen()">Back</button></div>`)}
+function hrGetLoc(){if(!window.LIVE)return getLocation();   // the prototype shows sample locations
+  return new Promise((ok,no)=>{if(!navigator.geolocation){no({kind:'none'});return}
+    // high accuracy makes Android offer to switch location on when it is off
+    navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)}),e=>no({kind:e.code===1?'denied':'off'}),{enableHighAccuracy:true,timeout:20000,maximumAge:0})})}
+async function hrPresent(){const emp=myEmp();if(!emp)return;if(hrTodayAtt(emp)){hrOpen();return}if(hrTodayLeave(emp)){toast('You have leave for today. Ask HR to cancel it first.','bad');return}
+  try{if(window.LIVE&&navigator.permissions){const st=await navigator.permissions.query({name:'geolocation'});if(st.state==='denied'){hrLocHelp('denied');return}}}catch(e){}
+  modal(`<h3>Marking Present…</h3><p>📍 Getting your location. If the phone asks, tap <b>Allow</b> (and <b>Turn on</b> if location is off).</p>`);
+  let loc;try{loc=await hrGetLoc()}catch(e){if(e&&e.kind){hrLocHelp(e.kind==='denied'?'denied':'off');return}closeModal();toast((e&&e.message)||'Could not get your location.','bad');return}
+  const arr=nowHM(),p=attProject(),pr=proj(p);
+  if(window.LIVE&&LIVE.markAttendance){await LIVE.markAttendance(arr,loc);hrOpen();return}
+  const dist=pr.lat!=null?distM(loc.lat,loc.lng,pr.lat,pr.lng):null,inside=dist!=null&&dist<=(pr.radius||S.set.geoRadius||300)+Math.min(loc.acc||0,100);
+  const id=nid('SA');S.staffAtt.push({id,emp,date:TODAY,arrival:arr,ts:Date.now(),project:p,dist,inside,acc:loc.acc});S.locs.push({id:'LC-'+id,att:id,emp,ts:Date.now(),lat:loc.lat,lng:loc.lng,acc:loc.acc});
+  if(!inside)notify(['PD','CEO','CM'],`${who(emp).name} marked attendance ${dist!=null?Math.round(dist/100)/10+' km':'far'} from ${pr.name}.`);
+  render();hrOpen();toast(inside?'Present marked. Location confirmed at site.':'Present marked, but you are outside the site area. Your manager has been told.')}
+async function hrLeaving(){const emp=myEmp(),a=hrTodayAtt(emp);if(!a||a.leaving)return;const lv=nowHM();if(hm2m(lv)<=hm2m(a.arrival)){toast('Leaving time must be after your arrival time.','bad');return}
+  modal(`<h3>Marking leaving time…</h3><p>📍 Getting your location.</p>`);let loc;try{loc=await hrGetLoc()}catch(e){if(e&&e.kind){hrLocHelp(e.kind==='denied'?'denied':'off');return}closeModal();toast((e&&e.message)||'Could not get your location.','bad');return}
+  if(window.LIVE&&LIVE.markLeaving){await LIVE.markLeaving(lv,loc);hrOpen();return}
+  const pr=proj(a.project),dist=pr.lat!=null?distM(loc.lat,loc.lng,pr.lat,pr.lng):null;a.leaving=lv;a.leaveInside=dist!=null&&dist<=(pr.radius||S.set.geoRadius||300)+Math.min(loc.acc||0,100);a.leaveTs=Date.now();
+  S.locs.push({id:'LC-'+a.id+'-L',att:a.id,emp,ts:Date.now(),lat:loc.lat,lng:loc.lng,acc:loc.acc,kind:'leave'});render();hrOpen();const h=attHours(a);toast('Leaving marked.'+(h!=null?' '+h.toFixed(1)+' hours today.':''))}
+
+// absent: today's leave request, under the leave policy (approved by PD / HR / Admin)
+function hrAbsent(){const emp=myEmp();if(!emp)return;const a=hrTodayAtt(emp);if(a&&a.status!=='Absent'){toast('You are marked present today.','bad');return}
+  const res=terms(emp).resident,types=LEAVE_TYPES.filter(t=>t!=='Resident holiday'||res),b=leaveBalance(emp),h=b.h;
+  const left={Casual:`${Math.max(0,h.clYear-b.cl)} of ${h.clYear} left this year`,Sick:`${Math.max(0,h.slFull-b.sl)} full-pay days left`,'Sick (site injury)':`${Math.max(0,h.slInjury-b.inj)} left · proof needed`,'Resident holiday':`${Math.max(0,h.resOffs-b.resUsed)} left this month`,Unpaid:'No pay for the day'};
+  modal(`<h3>❌ Absent today · ${fmtD(TODAY)}</h3><p class="muted">Your absence goes to PD / HR / Admin as a leave request for today.</p>
+   <div class="f"><label>Type of leave</label>${types.map((t,i)=>`<label style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><input type="radio" name="hrLt" value="${t}" ${i===0?'checked':''} onchange="document.getElementById('hrPf').style.display=this.value==='Sick (site injury)'?'':'none'"> <span style="flex:1"><b>${t==='Casual'?'Casual (formal)':t}</b><br><small class="muted">${left[t]||''}</small></span></label>`).join('')}</div>
+   <div class="f" id="hrPf" style="margin-top:8px;display:none"><label for="hrP">Photo of the medical report</label><input id="hrP" type="file" accept="image/*" onchange="imgPick(this,'lvProof',1400)"></div>
+   <div class="f" style="margin-top:8px"><label for="hrC">Reason (required)</label><textarea id="hrC" rows="2" placeholder="e.g. fever, family matter"></textarea></div>
+   <div class="row" style="margin-top:8px"><button class="btn bad" onclick="hrAbsentSend()">Send</button><button class="btn" onclick="hrOpen()">Back</button></div>`)}
+function hrAbsentSend(){const emp=myEmp(),t=(document.querySelector('input[name=hrLt]:checked')||{}).value,c=(document.getElementById('hrC').value||'').trim(),res=terms(emp).resident;
+  if(!t){toast('Choose the type of leave.','bad');return}if(!c){toast('Write the reason.','bad');return}
+  if(hrTodayLeave(emp)){toast('You already have leave for today.','bad');return}if(!res&&isOff(TODAY)){toast('Today is your weekly off; no leave is needed.','bad');return}
+  const proof=(S.ui.img||{}).lvProof;if(t==='Sick (site injury)'&&!proof){toast('Attach the photo of the medical report.','bad');return}
+  if(t==='Resident holiday'){const b=leaveBalance(emp);if(b.resUsed+1>HRP().resOffs){toast(`Only ${HRP().resOffs} resident holidays a month.`,'bad');return}}
+  S.leaves=S.leaves||[];S.leaves.push({id:nid('LV'),emp,type:t,from:TODAY,to:TODAY,days:1,comments:c,proof:t==='Sick (site injury)'?proof:undefined,status:'Pending',via:'MYSapp',byActor:actor(),ts:Date.now()});if(S.ui.img)delete S.ui.img.lvProof;
+  notify(['PD','HR','CEO'],`${who(emp).name} is absent today (${t.toLowerCase()} leave): ${c}`);render();hrOpen();toast('Absence sent for approval.')}
+
+// record: leave balances by policy, this month's attendance, and every leave request
+function hrRecord(){const emp=myEmp();if(!emp)return;const b=leaveBalance(emp),h=b.h,res=terms(emp).resident,m=monthOf(TODAY),s=salaryMonth(emp,m),y=TODAY.slice(0,4);
+  const lv=(S.leaves||[]).filter(l=>l.emp===emp).sort((x,z)=>z.from<x.from?-1:1),att=(S.staffAtt||[]).filter(x=>x.emp===emp).sort((x,z)=>z.date<x.date?-1:1).slice(0,10);
+  const pill=st=>st==='Approved'?'good':st==='Rejected'?'bad':'warn';
+  const pol=(typeof hrPolicyText==='function'?hrPolicyText():[]).filter(([k])=>/leave|holiday|absen|early/i.test(k));
+  modal(`<h3>📋 My record · ${esc(who(emp).name||'')}</h3>
+   <div class="lbl" style="margin-top:6px">Leave balance ${y}</div>
+   <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+    <div class="kpi"><span class="lbl">Casual / formal</span><b>${Math.max(0,h.clYear-b.cl)} left</b><small>${b.cl} of ${h.clYear} used</small></div>
+    <div class="kpi"><span class="lbl">Sick</span><b>${Math.max(0,h.slFull-b.sl)} left</b><small>${b.sl} used · then ${h.slHalf} at half pay</small></div>
+    <div class="kpi"><span class="lbl">Site injury</span><b>${Math.max(0,h.slInjury-b.inj)} left</b><small>Full pay, proof needed</small></div>
+    ${res?`<div class="kpi"><span class="lbl">Resident holidays</span><b>${Math.max(0,h.resOffs-b.resUsed)} left</b><small>this month</small></div>`:''}</div>
+   <div class="lbl" style="margin-top:10px">${new Date(m+'-01T00:00').toLocaleString('en-GB',{month:'long',year:'numeric'})} so far</div>
+   <div class="row" style="gap:14px;flex-wrap:wrap"><span>Present <b>${s.present}</b></span><span>Leave <b>${s.leave}</b></span><span>Absent <b>${s.absent}</b></span><span>Weekly off <b>${s.off}</b></span>${s.early?`<span>Early leaves <b>${s.early}</b></span>`:''}</div>
+   <div class="lbl" style="margin-top:10px">My leave requests</div>
+   <div class="tw" style="max-height:30vh"><table><thead><tr><th>Type</th><th>Dates</th><th class="n">Days</th><th>Status</th></tr></thead><tbody>${lv.map(l=>`<tr><td>${esc(ltype(l.type)==='Casual'?'Casual / formal':l.type)}</td><td>${fmtD(l.from)}${l.to!==l.from?' – '+fmtD(l.to):''}</td><td class="n">${l.days}</td><td><span class="pill ${pill(l.status)}">${esc(l.status)}</span></td></tr>`).join('')||'<tr><td colspan="4" class="empty">No leave requests yet.</td></tr>'}</tbody></table></div>
+   <div class="lbl" style="margin-top:10px">Last 10 days marked</div>
+   <div class="tw" style="max-height:24vh"><table><thead><tr><th>Date</th><th>Arrived</th><th>Left</th><th>At site</th></tr></thead><tbody>${att.map(a=>`<tr><td>${fmtD(a.date)}</td><td>${a.status==='Absent'?'Absent':esc(a.arrival||'')}</td><td>${esc(a.leaving||'—')}</td><td>${a.status==='Absent'?'':a.inside?'✓':'<span class="bad">outside</span>'}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Nothing yet.</td></tr>'}</tbody></table></div>
+   ${pol.length?`<details style="margin-top:10px"><summary><b>Leave policy</b></summary>${pol.map(([k,v])=>`<p style="margin:6px 0"><b>${esc(k)}.</b> ${esc(v)}</p>`).join('')}</details>`:''}
+   <div class="row" style="margin-top:10px"><button class="btn" onclick="hrOpen()">Back</button><button class="btn" onclick="closeModal();S.ui.tab=S.ui.tab||{};S.ui.tab.me='leave';cgToMenu();go('me')">Apply for other days (My HR)</button></div>`)}
 
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){

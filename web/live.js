@@ -1094,7 +1094,8 @@
       <div class="form"><div class="f"><label for="dpwVal">Default password (8 or more characters; kept only on this device)</label><input id="dpwVal" value="${esc(dv)}" placeholder="e.g. Myscon@2026"></div>
       <div class="f"><button class="btn pri" onclick="giveDefaultPw([...document.querySelectorAll('.dpw:checked')].map(x=>x.value),'ticked')">Give it to the ticked people</button></div>
       <div class="f"><button class="btn" onclick="giveDefaultPw(${esc(JSON.stringify(never.map((u) => u.id)))},'never signed in')" ${never.length ? '' : 'disabled'}>Give it to all who never signed in (${never.length})</button></div>
-      <div class="f"><button class="btn" onclick="giveDefaultPw(${esc(JSON.stringify(others.map((u) => u.id)))},'everyone')">Give it to everyone except Admin / CEO (${others.length})</button></div></div>
+      <div class="f"><button class="btn" onclick="giveDefaultPw(${esc(JSON.stringify(others.map((u) => u.id)))},'everyone')">Give it to everyone except Admin / CEO (${others.length})</button></div>
+      <div class="f"><button class="btn" onclick="storeDefaultPw()">Save as the reset password</button><small class="muted">Site Admin's resets and new logins get this password, without seeing it.</small></div></div>
       <div class="muted" style="font-size:12px">They sign in with their login ID and this password, keep working, and can choose their own password from "Password" at the top. Admin / CEO logins are never changed.</div></section>`; })() : ''}
     <section class="panel"><header><h3>People</h3><span class="muted">${L.profiles.length} accounts</span></header>
       <div class="tw"><table><thead><tr><th>Name</th><th>Login ID</th><th>Staff record</th><th>Roles</th><th>Projects</th><th>Status</th><th></th></tr></thead><tbody>
@@ -1132,6 +1133,8 @@
     if (!data || (!data.ok && !data.users)) { toast('The "admin-users" function in Supabase is not the MYSCON code (it may still be the sample code). Open Edge Functions → admin-users → Code, replace everything with supabase/functions/admin-users/index.ts and deploy.', 'bad'); return null; }
     return data;
   }
+  L.admin = admin;
+  L.flushNow = async () => { clearTimeout(timer); await flush(); };
   // turn "Edge function returned a non-2xx status code" into the real reason
   async function fnError(name, data, error) {
     if (data && data.error) return data.error;
@@ -1191,6 +1194,12 @@
     const { error } = await sb.from('profiles').update({ active: !u.active }).eq('id', id);
     if (error) { toast(clean(error.message), 'bad'); return; }
     u.active = !u.active; render();
+  };
+  window.storeDefaultPw = async function () {
+    const pw = ($('dpwVal') || {}).value || '';
+    if (pw.length < 8) { toast('Write a default password of 8 or more characters first.', 'bad'); return; }
+    const r = await admin({ action: 'store-default', password: pw });
+    if (r) { try { localStorage.setItem('myscon-defpw', pw); } catch (e) {} toast('Saved on the server. Site Admin resets and new logins will use it.'); }
   };
   window.resetPw = async function (id) {
     const pw = tempPw();

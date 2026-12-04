@@ -20,7 +20,7 @@ const role=()=>S.ui.role==='ADM'?'CEO':S.ui.role, P=()=>S.ui.project;
 const mat=id=>S.mats.find(m=>m.id===id)||{name:id,unit:''};
 const who=id=>S.dir.find(d=>d.id===id)||{name:id};
 const proj=id=>S.projects.find(p=>p.id===id)||{name:id};
-const ROLE={CEO:'CEO',ADM:'Admin',PD:'Project Director',HR:'HR Manager',GM:'GM / PM',CM:'DPM / CM',SI:'Site Incharge / Supervisor',ST:'Store Incharge',SA:'Store Assistant',QS:'QS / AQS',LP:'Site Purchaser',AC:'Full Accountant',ACC:'Accountant',JCO:'Document Controller',CSH:'Cashier',STF:'Staff',VN:'Vendor (portal)',CT:'Contractor (portal)'};
+const ROLE={CEO:'CEO',ADM:'Admin',PD:'Project Director',HR:'HR Manager',GM:'GM / PM',CM:'DPM / CM',SI:'Site Incharge / Supervisor',ST:'Store Incharge',SA:'Store Assistant',QS:'QS / AQS',LP:'Site Purchaser',AC:'Full Accountant',ACC:'Accountant',JCO:'Site Admin',CSH:'Cashier',STF:'Staff',VN:'Vendor (portal)',CT:'Contractor (portal)'};
 const CREDIT_AUTH=['CEO','PD','GM'];
 const LOC={store:'In store',site:'With Site Incharge',transit:'Returned, awaiting store',consumed:'Consumed',wastage:'Wastage',theft:'Theft',vendor:'Vendor',lost:'Written off'};
 const locName=l=>l.startsWith('sc:')?'Sub-contractor '+who(l.slice(3)).name:(LOC[l]||l);
@@ -250,7 +250,7 @@ const PAGES=[
   ['store','Store',['CEO','PD','GM','ST','SA','SI','CM']],
   ['qs','QS & Planning',['CEO','PD','QS','CM','GM','SI']],
   ['wages','Wages',['CEO','PD','CM','SI','AC','ACC','JCO','CSH']],
-  ['jco','Document Controller',['CEO','PD','CM','JCO']],
+  ['jco','Site Admin',['CEO','PD','CM','JCO']],
   ['accounts','Accounts',['CEO','PD','AC','GM']],
   ['docs','PO & Bill PDFs',['CEO','PD','GM','CM','SI','LP','QS','JCO']],
   ['directory','Directory',['CEO','PD','HR','GM','QS','CM','SI','LP','ST','SA','AC','JCO']],
@@ -608,7 +608,7 @@ function siteOpening(op){
   </section>
   <section class="panel"><header><h3>4 · Tools and machinery on charge</h3><span class="muted">Issued by store; check each is at site</span></header>${tools.length?`<div class="tw"><table><thead><tr><th>Tool</th><th>On charge with</th><th>Seen at site</th></tr></thead><tbody>${tools.map(x=>`<tr><td>${x.id} · ${esc(x.name)}</td><td>${locName(x.holder)}</td><td><select class="opTool" data-t="${x.id}" aria-label="Seen"><option>Yes</option><option>Not found</option></select></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No tools on charge.</div>'}</section>
   <section class="panel"><header><h3>5 · Site staff</h3></header><div class="tw"><table><thead><tr><th>ID</th><th>Name</th><th>Post</th><th>Reporting time</th></tr></thead><tbody>${staff.map(x=>`<tr><td class="mono">${x.id}</td><td>${esc(x.name)}</td><td>${esc(x.trade)}</td><td><input type="time" class="opStaff" data-id="${x.id}" aria-label="Reporting time"></td></tr>`).join('')}</tbody></table></div></section>
-  <section class="panel"><header><h3>6 · Company labour attendance</h3>${nowHM()>S.set.openBy?`<span class="pill bad">After ${S.set.openBy}: goes to DPM / CM and PD / CEO</span>`:`<span class="muted">Mark before ${S.set.openBy}</span>`}</header><div class="tw"><table><thead><tr><th>Code</th><th>Name</th><th>Trade</th><th>Present</th><th>Reporting time</th></tr></thead><tbody>${lab.map(x=>`<tr><td class="mono">${x.id}</td><td>${esc(x.name)}</td><td>${esc(x.trade)}</td><td><input type="checkbox" class="opLabP" data-id="${x.id}" checked aria-label="Present"></td><td><input type="time" class="opLab" data-id="${x.id}" value="08:00" aria-label="Reporting time"></td></tr>`).join('')}</tbody></table></div><div class="muted">Untick anyone absent. Document Controller cross-checks at site between ${S.set.jcoFrom} and ${S.set.jcoTo}; wages are paid only on verified days.</div></section>
+  <section class="panel"><header><h3>6 · Company labour attendance</h3>${nowHM()>S.set.openBy?`<span class="pill bad">After ${S.set.openBy}: goes to DPM / CM and PD / CEO</span>`:`<span class="muted">Mark before ${S.set.openBy}</span>`}</header><div class="tw"><table><thead><tr><th>Code</th><th>Name</th><th>Trade</th><th>Present</th><th>Reporting time</th></tr></thead><tbody>${lab.map(x=>`<tr><td class="mono">${x.id}</td><td>${esc(x.name)}</td><td>${esc(x.trade)}</td><td><input type="checkbox" class="opLabP" data-id="${x.id}" checked aria-label="Present"></td><td><input type="time" class="opLab" data-id="${x.id}" value="08:00" aria-label="Reporting time"></td></tr>`).join('')}</tbody></table></div><div class="muted">Untick anyone absent. Site Admin cross-checks at site between ${S.set.jcoFrom} and ${S.set.jcoTo}; wages are paid only on verified days.</div></section>
   <section class="panel"><header><h3>7 · Sub-contractor labour</h3></header><div class="tw"><table><thead><tr><th>Code</th><th>Contractor</th><th class="n">Headcount</th><th>Trades</th></tr></thead><tbody>${scs.map(x=>`<tr><td class="mono">${x.id}</td><td>${esc(x.name)}</td><td><input type="number" min="0" class="opSc" data-id="${x.id}" aria-label="Headcount"></td><td><input class="opScT" data-id="${x.id}" aria-label="Trades" placeholder="e.g. 4 masons, 6 labour"></td></tr>`).join('')}</tbody></table></div></section>
   <section class="panel"><header><h3>8 · Allocated assets</h3></header>${assetList(p)}</section>
   <div class="row"><button class="btn pri" onclick="submitOpening()">Submit opening report</button></div>`;
@@ -1227,7 +1227,7 @@ function seedV5(s){
   const L8=s.dir.find(d=>d.id==='L-0008');L8.idType='';L8.uid='';
   s.dir.find(d=>d.id==='SC-0001').name='Sample Civil Works Contractor';
   s.dir.find(d=>d.id==='SC-0002').name='Sample Electrical Contractor';
-  s.dir.push({id:'E-0007',type:'Employee',name:'Document Controller Gujranwala (sample)',trade:'Document Controller',project:'PRJ-01',idType:'CNIC',uid:cnic(70),father:'Sample Father 70',blood:'B+',contact:'0301-5550070',emergency:'0302-7770070'});
+  s.dir.push({id:'E-0007',type:'Employee',name:'Site Admin Gujranwala (sample)',trade:'Site Admin',project:'PRJ-01',idType:'CNIC',uid:cnic(70),father:'Sample Father 70',blood:'B+',contact:'0301-5550070',emergency:'0302-7770070'});
   ['Mason','Labour','Labour'].forEach((t,i)=>s.dir.push({id:'CL-000'+(i+1),type:'Contractor Labour',name:t+' (contractor) '+(i+1)+' (sample)',trade:t,contractor:'SC-0001',project:'PRJ-01',idType:'CNIC',uid:cnic(80+i),father:'Sample Father '+(80+i),blood:bl[i],contact:'0301-55500'+(80+i),emergency:'0302-77700'+(80+i)}));
   s.seq.E=7;s.seq.CL=3;
   // demo people (prototype only: the live app uses real logins)
@@ -1243,7 +1243,7 @@ function seedV5(s){
     {id:'U09',name:'QS / AQS (sample)',roles:['QS'],projects:['PRJ-01','PRJ-02']},
     {id:'U10',name:'Site Purchaser A (sample)',roles:['LP'],projects:['PRJ-01']},
     {id:'U11',name:'Accountant (sample)',roles:['AC'],projects:'all'},
-    {id:'U12',name:'Document Controller Gujranwala (sample)',roles:['JCO'],projects:['PRJ-01','PRJ-02']},
+    {id:'U12',name:'Site Admin Gujranwala (sample)',roles:['JCO'],projects:['PRJ-01','PRJ-02']},
     {id:'U13',name:'Vendor login · Sample Cement Traders',roles:['VN'],vendor:'V-0001',projects:[]},
     {id:'U14',name:'Contractor login · Sample Civil Works',roles:['CT'],contractor:'SC-0001',projects:[]}];
   const U={CEO:'U01',PD:'U02',GM:'U03',CM:'U04',SI:'U05',QS:'U09',AC:'U11',LP:'U10',ST:'U07',JCO:'U12'};
@@ -1292,7 +1292,7 @@ function seedV5(s){
     const marks={};lab1.forEach((id,i)=>marks[id]={present:!((i+off)%5===0),time:'08:0'+(i%6)});
     const late=off===-2;
     s.attendance.push({id:'AT-'+String(++at).padStart(4,'0'),project:'PRJ-01',date:D(off),ts:TS(off,late?11:8,late?20:40),marks,late,status:late?'Late: pending CM':'Marked',by:'Site Incharge',byActor:'U05',
-      jco:off<=-3?{ts:TS(off,14,0),by:'Document Controller Gujranwala (sample)',absent:off===-5?[lab1[1]]:[],note:off===-5?'Mason 2 not found at 2 pm':''}:null});
+      jco:off<=-3?{ts:TS(off,14,0),by:'Site Admin Gujranwala (sample)',absent:off===-5?[lab1[1]]:[],note:off===-5?'Mason 2 not found at 2 pm':''}:null});
     s.openings.push({id:'OR-'+String(at).padStart(4,'0'),project:'PRJ-01',date:D(off),ts:TS(off,late?11:8,late?20:40),time:late?'11:15':'08:05',by:'Site Incharge',summary:late?'Submitted late':'Submitted on time',
       sc:{'SC-0001':{count:8+((off+8)%3),trades:'4 masons, 4–6 labour'},'SC-0002':{count:off>-3?3:0,trades:'2 electricians, 1 helper'}}});
     if(off<0)s.closings.push({id:'CR-'+String(at+2).padStart(4,'0'),project:'PRJ-01',date:D(off),ts:TS(off,18,30),time:'18:30',by:'Site Incharge',summary:'Normal closing',
@@ -1300,10 +1300,10 @@ function seedV5(s){
       checkNone:'No inspection due'});
   }
   s.seq.AT=at;s.seq.OR=at;s.seq.CR=at+2;
-  s.mess=[];for(let off=-3;off<=-1;off++){const e={};lab1.forEach(id=>e[id]=2);['E-0001','E-0003','E-0004','E-0005','E-0007'].forEach(id=>e[id]=2);s.mess.push({id:'MS-000'+(off+4),project:'PRJ-01',date:D(off),entries:e,by:'Document Controller Gujranwala (sample)'})}
+  s.mess=[];for(let off=-3;off<=-1;off++){const e={};lab1.forEach(id=>e[id]=2);['E-0001','E-0003','E-0004','E-0005','E-0007'].forEach(id=>e[id]=2);s.mess.push({id:'MS-000'+(off+4),project:'PRJ-01',date:D(off),entries:e,by:'Site Admin Gujranwala (sample)'})}
   s.seq.MS=3;
-  s.checks=[{id:'CH-0001',project:'PRJ-01',item:'T-0001',date:D(-2),present:true,note:'',by:'Document Controller Gujranwala (sample)'},{id:'CH-0002',project:'PRJ-01',item:'A-0001',date:D(-5),present:true,note:'',by:'Document Controller Gujranwala (sample)'}];s.seq.CH=2;
-  s.idcards=[{id:'MYS-26-0001',person:'E-0001',issued:D(-30),expiry:addMonthsS(D(-30),12),status:'Active',by:'Document Controller Gujranwala (sample)'},{id:'MYS-26-0002',person:'L-0001',issued:D(-20),expiry:addMonthsS(D(-20),12),status:'Active',by:'Document Controller Gujranwala (sample)'}];
+  s.checks=[{id:'CH-0001',project:'PRJ-01',item:'T-0001',date:D(-2),present:true,note:'',by:'Site Admin Gujranwala (sample)'},{id:'CH-0002',project:'PRJ-01',item:'A-0001',date:D(-5),present:true,note:'',by:'Site Admin Gujranwala (sample)'}];s.seq.CH=2;
+  s.idcards=[{id:'MYS-26-0001',person:'E-0001',issued:D(-30),expiry:addMonthsS(D(-30),12),status:'Active',by:'Site Admin Gujranwala (sample)'},{id:'MYS-26-0002',person:'L-0001',issued:D(-20),expiry:addMonthsS(D(-20),12),status:'Active',by:'Site Admin Gujranwala (sample)'}];
   s.checkReqs=[
     {id:'CQ-0001',project:'PRJ-01',date:D(-5),type:'Work done',activity:'Plinth beam steel',location:'Villas 7–10',description:'Steel fixing complete, ready for pour',to:'Consultant (sample)',status:'Rejected',remarks:'Cover blocks missing',by:'Site Incharge A (sample)'},
     {id:'CQ-0002',project:'PRJ-01',date:D(-3),type:'Work done',activity:'Brickwork 9" GF',location:'Villas 3–6',description:'GF walls up to lintel',to:'Consultant (sample)',status:'Approved',remarks:'OK to proceed',by:'Site Incharge A (sample)'},
@@ -1555,7 +1555,7 @@ function attPresent(a,id){const m=a.marks[id];return!!(m&&m.present&&!(a.jco&&a.
 function wageCalc(p,from,to){
   const labs=S.dir.filter(d=>d.type==='Labour'&&d.project===p);
   const atts=(S.attendance||[]).filter(a=>a.project===p&&a.date>=from&&a.date<=to);
-  const issues=[];atts.forEach(a=>{if(!a.jco)issues.push(`${fmtD(a.date)}: not yet verified by Document Controller`);if(a.status.startsWith('Late'))issues.push(`${fmtD(a.date)}: late attendance still waiting for ${a.status.slice(14)}`)});
+  const issues=[];atts.forEach(a=>{if(!a.jco)issues.push(`${fmtD(a.date)}: not yet verified by Site Admin`);if(a.status.startsWith('Late'))issues.push(`${fmtD(a.date)}: late attendance still waiting for ${a.status.slice(14)}`)});
   const days=[];for(let t=new Date(from+'T00:00').getTime();D0(t)<=to&&days.length<62;t+=864e5)days.push(D0(t));
   days.forEach(d=>{if(!atts.some(a=>a.date===d)&&d<TODAY)issues.push(`${fmtD(d)}: no attendance marked`)});
   const lines=labs.map(l=>{const dd=atts.filter(a=>a.status!=='Rejected'&&attPresent(a,l.id)).length;
@@ -1569,11 +1569,11 @@ function pWages(){
   const tot=w.lines.reduce((s,l)=>s+l.net,0),canPR=['SI','CM','AC','JCO','PD','CEO'].includes(role());
   const prs=S.prs.filter(x=>x.project===p&&x.wage).sort((a,b)=>b.id<a.id?-1:1);
   const clash=prs.find(x=>x.status!=='Rejected'&&!(x.wage.to<from||x.wage.from>to));
-  return head('Wages','Labour wages from attendance, overtime and mess deductions. A payment request can be made only after Document Controller has verified every day in the period.')+
+  return head('Wages','Labour wages from attendance, overtime and mess deductions. A payment request can be made only after Site Admin has verified every day in the period.')+
   `<section class="panel"><div class="form"><div class="f"><label for="wF">From</label><input id="wF" type="date" value="${from}" onchange="setUi('wFrom',this.value)"></div><div class="f"><label for="wT">To</label><input id="wT" type="date" value="${to}" max="${TODAY}" onchange="setUi('wTo',this.value)"></div><div class="f"><span class="lbl">Mess rate</span><span class="mono">${rs(S.set.messRate)} per meal</span></div></div>
-  ${w.issues.length?`<div class="note bad"><b>Not ready for payment:</b><br>${w.issues.map(esc).join('<br>')}</div>`:'<div class="note">Every day in this period is marked and verified by Document Controller.</div>'}
+  ${w.issues.length?`<div class="note bad"><b>Not ready for payment:</b><br>${w.issues.map(esc).join('<br>')}</div>`:'<div class="note">Every day in this period is marked and verified by Site Admin.</div>'}
   <div class="tw"><table><thead><tr><th>Code</th><th>Name</th><th>Trade</th><th class="n">Rate / day</th><th class="n">Days</th><th class="n">OT hrs</th><th class="n">Gross</th><th class="n">Meals</th><th class="n">Mess</th><th class="n">Net</th></tr></thead><tbody>${w.lines.map(l=>`<tr><td class="mono">${l.id}</td><td>${esc(l.name)}</td><td>${esc(l.trade)}</td><td class="n">${num(l.rate)}</td><td class="n">${l.days}</td><td class="n">${l.ot}</td><td class="n">${num(l.gross)}</td><td class="n">${l.meals}</td><td class="n">${num(l.mess)}</td><td class="n"><b>${num(l.net)}</b></td></tr>`).join('')}<tr><td colspan="9"><b>Total</b></td><td class="n"><b>${rs(tot)}</b></td></tr></tbody></table></div>
-  ${canPR?`<div class="row"><button class="btn pri" ${w.issues.length||clash||!tot?'disabled':''} onclick="wagePR()">Create wage payment request</button><span class="muted">${clash?`${clash.id} already covers part of this period.`:`Paid to the site cashier (${esc(who(S.cash[p]?.cashier).name||'not assigned')}), who pays labour; Document Controller marks each person paid.`}</span></div>`:''}</section>
+  ${canPR?`<div class="row"><button class="btn pri" ${w.issues.length||clash||!tot?'disabled':''} onclick="wagePR()">Create wage payment request</button><span class="muted">${clash?`${clash.id} already covers part of this period.`:`Paid to the site cashier (${esc(who(S.cash[p]?.cashier).name||'not assigned')}), who pays labour; Site Admin marks each person paid.`}</span></div>`:''}</section>
   <section class="panel"><header><h3>Wage payment requests</h3></header>${prs.length?`<div class="list">${prs.map(x=>{const paidN=x.wage.lines.filter(l=>l.paid).length;return`<div class="item"><div class="h"><b>${x.id} · ${fmtD(x.wage.from)} to ${fmtD(x.wage.to)}</b><span class="row">${pill(x.status)}<span class="mono">${rs(x.amount)}</span></span></div><div class="muted">${x.wage.lines.length} labour · paid out ${paidN} of ${x.wage.lines.length}</div>
    ${x.status==='Paid'&&['JCO','CSH','ACC'].includes(role())?`<details ${paidN<x.wage.lines.length?'open':''}><summary class="lbl" style="cursor:pointer">Mark labour paid</summary><div class="tw"><table><tbody>${x.wage.lines.map((l,i)=>`<tr><td>${esc(l.name)}</td><td class="n">${rs(l.net)}</td><td>${l.paid?`<span class="pill good">Paid ${fmtD(l.paidOn)}</span>`:`<button class="btn sm" onclick="wagePaid('${x.id}',${i})">Mark paid</button>`}</td></tr>`).join('')}</tbody></table></div></details>`:''}</div>`}).join('')}</div>`:'<div class="empty">None yet.</div>'}</section>`;
 }
@@ -1584,10 +1584,10 @@ function wagePR(){const p=P(),from=S.ui.wFrom||D(-7),to=S.ui.wTo||D(-1),w=wageCa
   S.prs.push(x);notify(['PD','CEO'],`${proj(p).name}: wage request ${x.id} (${rs(tot)}) needs approval.`);render();toast('Wage payment request sent for approval.')}
 function wagePaid(id,i){const x=S.prs.find(y=>y.id===id);x.wage.lines[i].paid=true;x.wage.lines[i].paidOn=TODAY;x.wage.lines[i].paidBy=actorName();render()}
 
-/* ============ V5 · Document Controller ============ */
+/* ============ V5 · Site Admin ============ */
 function pJCO(){
   const t=tab('jco','att');
-  return head('Document Controller','Independent checks on labour, materials, assets and mess, plus ID cards.')+tabs('jco',[['att','Attendance check'],['rcv','Material receipts'],['assets','Assets and tools'],['mess','Mess'],['cards','ID cards']],'att')+({att:jcoAtt,rcv:jcoRcv,assets:jcoAssets,mess:jcoMess,cards:jcoCards}[t])();
+  return head('Site Admin','Independent checks on labour, materials, assets and mess, plus ID cards.')+tabs('jco',[['att','Attendance check'],['rcv','Material receipts'],['assets','Assets and tools'],['mess','Mess'],['cards','ID cards']],'att')+({att:jcoAtt,rcv:jcoRcv,assets:jcoAssets,mess:jcoMess,cards:jcoCards}[t])();
 }
 const isJCO=()=>role()==='JCO';
 function jcoAtt(){
@@ -1602,17 +1602,17 @@ function jcoAtt(){
 function jcoVerifyAtt(id){if(!inJcoWindow()){toast(`Verification is allowed only between ${S.set.jcoFrom} and ${S.set.jcoTo}.`,'bad');return}
   const a=S.attendance.find(x=>x.id===id);if(a.jco)return;const absent=[...document.querySelectorAll('.jcoF-'+id)].filter(c=>!c.checked).map(c=>c.dataset.id);
   a.jco={ts:Date.now(),by:actorName(),absent,note:document.getElementById('jcoN-'+id).value.trim()};
-  if(absent.length)notify(['PD','CM','CEO'],`${proj(a.project).name}: ${absent.length} labour marked present on ${fmtD(a.date)} were not found at site by Document Controller.`);
+  if(absent.length)notify(['PD','CM','CEO'],`${proj(a.project).name}: ${absent.length} labour marked present on ${fmtD(a.date)} were not found at site by Site Admin.`);
   render();toast(absent.length?`Verified. ${absent.length} not found; they will not be paid for this day.`:'Attendance verified.')}
 const isPOBill=b=>b.kind!=='cbill'&&String(b.ref).startsWith('PO-')&&(S.pos.find(o=>o.id===b.ref)||{}).kind==='credit';
 function billGate(b){if(!isPOBill(b))return null;const po=S.pos.find(o=>o.id===b.ref);
-  if(b.stOK===false)return'Waiting for Store Incharge to verify the Store Assistant entry';if(po.delivery==='site'&&!b.siOK)return'Waiting for Site Incharge to accept the delivery';if(!b.jcoOK)return'Waiting for Document Controller to verify the receipt';return null}
+  if(b.stOK===false)return'Waiting for Store Incharge to verify the Store Assistant entry';if(po.delivery==='site'&&!b.siOK)return'Waiting for Site Incharge to accept the delivery';if(!b.jcoOK)return'Waiting for Site Admin to verify the receipt';return null}
 function jcoRcv(){
   const p=P(),bills=S.bills.filter(b=>b.project===p&&isPOBill(b)).sort((a,b)=>b.date<a.date?-1:1).slice(0,30);
-  return`<section class="panel"><header><h3>Material receipts</h3><span class="muted">Store / Site Incharge accept first, then Document Controller verifies before Accounts can pay</span></header>
+  return`<section class="panel"><header><h3>Material receipts</h3><span class="muted">Store / Site Incharge accept first, then Site Admin verifies before Accounts can pay</span></header>
   ${bills.length?`<div class="tw"><table><thead><tr><th>Bill</th><th>PO</th><th>Vendor</th><th>Delivered to</th><th class="n">Value</th><th>Accepted</th><th>JCO</th></tr></thead><tbody>${bills.map(b=>{const po=S.pos.find(o=>o.id===b.ref),acc=b.stOK===false?false:po.delivery==='site'?!!b.siOK:true;return`<tr><td class="mono">${b.id}</td><td class="mono">${b.ref}</td><td>${esc(who(b.payee).name)}</td><td>${po.delivery==='site'?'Site':'Store'}</td><td class="n">${rs(b.amount)}</td><td>${acc?'<span class="pill good">Yes</span>':'<span class="pill warn">Not yet</span>'}</td><td>${b.jcoOK?`<span class="pill good">Verified</span>`:isJCO()?(acc?`<button class="btn sm pri" onclick="jcoVerifyBill('${b.id}')">Verify</button>`:'<span class="muted">After acceptance</span>'):'<span class="pill warn">Pending</span>'}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No receipts.</div>'}</section>`;
 }
-function jcoVerifyBill(id){const b=S.bills.find(x=>x.id===id);const g=billGate(Object.assign({},b,{jcoOK:true}));if(g){toast(g+'.','bad');return}b.jcoOK=true;b.jcoBy=actorName();b.jcoOn=TODAY;notify(['AC'],`Receipt ${b.ref} verified by Document Controller. Bill ${b.id} can be paid.`);render();toast('Receipt verified. Accounts can now pay this bill.')}
+function jcoVerifyBill(id){const b=S.bills.find(x=>x.id===id);const g=billGate(Object.assign({},b,{jcoOK:true}));if(g){toast(g+'.','bad');return}b.jcoOK=true;b.jcoBy=actorName();b.jcoOn=TODAY;notify(['AC'],`Receipt ${b.ref} verified by Site Admin. Bill ${b.id} can be paid.`);render();toast('Receipt verified. Accounts can now pay this bill.')}
 function jcoAssets(){
   const p=P(),items=[...S.tools.filter(t=>t.project===p&&(t.holder==='site'||t.holder.startsWith('sc:'))).map(t=>({id:t.id,name:t.name,where:locName(t.holder)})),...S.assets.filter(a=>a.project===p&&a.holder!=='In store').map(a=>({id:a.id,name:a.name,where:a.holder}))];
   const last=id=>(S.checks||[]).filter(c=>c.item===id).sort((a,b)=>b.date<a.date?-1:1)[0];const lim=S.set.assetCheckDays||3;
@@ -1620,7 +1620,7 @@ function jcoAssets(){
   ${items.length?`<div class="tw"><table><thead><tr><th>Item</th><th>On charge with</th><th>Last checked</th><th>Due</th>${isJCO()?'<th>Check now</th>':''}</tr></thead><tbody>${items.map(x=>{const l=last(x.id),age=l?daysBetween(l.date,TODAY):null,due=age==null||age>=lim;return`<tr><td>${esc(x.name)} <span class="mono muted">${x.id}</span></td><td>${esc(x.where)}</td><td>${l?fmtD(l.date)+' · '+(l.present?'present':'<b style="color:var(--bad)">missing</b>'):'Never'}</td><td>${due?'<span class="pill bad">Due</span>':`<span class="pill good">In ${lim-age} day(s)</span>`}</td>${isJCO()?`<td><div class="row" style="flex-wrap:nowrap"><input id="ckn-${x.id}" placeholder="Note" style="width:120px" aria-label="Note"><button class="btn sm good" onclick="jcoCheck('${x.id}',true)">Present</button><button class="btn sm bad" onclick="jcoCheck('${x.id}',false)">Missing</button></div></td>`:''}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No assets or tools at site.</div>'}</section>`;
 }
 function jcoCheck(id,ok){const n=document.getElementById('ckn-'+id).value.trim();if(!ok&&!n){toast('Write a note for a missing item.','bad');return}
-  S.checks.push({id:nid('CH'),project:P(),item:id,date:TODAY,present:ok,note:n,by:actorName()});if(!ok)notify(['PD','ST','CEO'],`${proj(P()).name}: ${id} not found at site by Document Controller. ${n}`);render();toast(ok?'Recorded as present.':'Recorded as missing. PD and Store informed.')}
+  S.checks.push({id:nid('CH'),project:P(),item:id,date:TODAY,present:ok,note:n,by:actorName()});if(!ok)notify(['PD','ST','CEO'],`${proj(P()).name}: ${id} not found at site by Site Admin. ${n}`);render();toast(ok?'Recorded as present.':'Recorded as missing. PD and Store informed.')}
 function jcoMess(){
   const p=P(),d=S.ui.messDate||TODAY,rec=(S.mess||[]).find(m=>m.project===p&&m.date===d),people=S.dir.filter(x=>['Employee','Labour'].includes(x.type)&&x.project===p);
   const edit=isJCO()&&d===TODAY,month=d.slice(0,7);
@@ -1638,7 +1638,7 @@ function cardMissing(d){const m=[];if(!d.name)m.push('name');if(!d.photo)m.push(
 function jcoCards(){
   const p=P(),people=S.dir.filter(x=>CARD_TYPES.includes(x.type)&&(x.project===p||(isK(x,'Contractor')&&S.cbills.some(b=>b.contractor===x.id&&b.project===p))));
   const card=id=>(S.idcards||[]).find(c=>c.person===id&&c.status==='Active');
-  return`<section class="panel"><header><h3>ID cards</h3><span class="muted">Issued by Document Controller to staff, labour, contractors and contractor labour. Every particular is needed before a card can be issued.</span></header>
+  return`<section class="panel"><header><h3>ID cards</h3><span class="muted">Issued by Site Admin to staff, labour, contractors and contractor labour. Every particular is needed before a card can be issued.</span></header>
   <div class="tw"><table><thead><tr><th>Person</th><th>Type</th><th>Particulars</th><th>Card</th><th></th></tr></thead><tbody>${people.map(x=>{const m=cardMissing(x),c=card(x.id);return`<tr><td>${esc(x.name)} <span class="mono muted">${x.id}</span></td><td>${esc(x.type)}</td><td>${m.length?`<span class="pill bad">Missing: ${esc(m.join(', '))}</span>`:'<span class="pill good">Complete</span>'}</td><td>${c?`<span class="mono">${c.id}</span><div class="muted" style="font-size:12px">valid to ${fmtD(c.expiry)}</div>`:'—'}</td>
    <td><div class="row" style="flex-wrap:nowrap">${c?`<button class="btn sm" onclick="cardView('${c.id}')">View</button>${isJCO()?`<button class="btn sm bad" onclick="cardStatus('${c.id}','Returned')">Returned</button><button class="btn sm bad" onclick="cardStatus('${c.id}','Lost')">Lost</button>`:''}`:isJCO()?`<button class="btn sm pri" ${m.length?'disabled':''} onclick="cardIssue('${x.id}')">Issue card</button>`:''}</div></td></tr>`}).join('')||'<tr><td colspan="5" class="empty">No people on this project.</td></tr>'}</tbody></table></div>
   <div class="muted">Fill missing particulars in the Directory.</div></section>`;
@@ -1730,15 +1730,15 @@ function dashV5(){
   const unverified=(S.attendance||[]).filter(a=>!a.jco&&a.date<TODAY&&mp.includes(a.project)).length,crOpen=(S.checkReqs||[]).filter(c=>c.status==='In Process'&&mp.includes(c.project)).length;
   return`<section class="panel"><header><h3>Contractor bills payable</h3><span class="muted">Approved and in process</span></header><div class="tw"><table><thead><tr><th>Contractor</th><th class="n">Payable now</th><th class="n">Bills in process</th><th class="n">Security held</th><th class="n">Retention held</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.c.name)}</td><td class="n">${rs(x.pay)}</td><td class="n">${x.inw.length?`${x.inw.length} · ${rs(x.inw.reduce((s,b)=>s+b.gross,0))}`:'—'}</td><td class="n">${rs(x.t.held)}</td><td class="n">${rs(x.t.retHeld)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Nothing payable.</td></tr>'}<tr><td><b>Total</b></td><td class="n"><b>${rs(rows.reduce((s,x)=>s+Math.max(0,x.pay),0))}</b></td><td class="n">${rs(rows.reduce((s,x)=>s+x.inw.reduce((a,b)=>a+b.gross,0),0))}</td><td class="n">${rs(rows.reduce((s,x)=>s+x.t.held,0))}</td><td class="n">${rs(rows.reduce((s,x)=>s+x.t.retHeld,0))}</td></tr></tbody></table></div></section>
   <div class="grid g2">${inc.length&&['CEO','PD','AC','GM'].includes(role())?`<section class="panel"><header><h3>Client billing</h3></header><div class="tw"><table><thead><tr><th>Project</th><th class="n">Billed</th><th class="n">Received</th><th class="n">Receivable</th></tr></thead><tbody>${inc.map(x=>`<tr><td>${esc(x.p.name)}</td><td class="n">${rs(x.b)}</td><td class="n">${rs(x.r)}</td><td class="n">${rs(x.b-x.r)}</td></tr>`).join('')}</tbody></table></div></section>`:''}
-  <section class="panel"><header><h3>Site controls</h3></header><div class="list"><div class="row" style="justify-content:space-between"><span>Attendance days not verified by Document Controller</span><span class="pill ${unverified?'warn':'good'}">${unverified}</span></div><div class="row" style="justify-content:space-between"><span>Check requests in process</span><span class="pill ${crOpen?'warn':'good'}">${crOpen}</span></div><div class="row" style="justify-content:space-between"><span>Directory entries without CNIC / NTN</span><span class="pill ${S.dir.filter(d=>!(d.uid&&['CNIC','NTN'].includes(d.idType))).length?'bad':'good'}">${S.dir.filter(d=>!(d.uid&&['CNIC','NTN'].includes(d.idType))).length}</span></div></div></section></div>`;
+  <section class="panel"><header><h3>Site controls</h3></header><div class="list"><div class="row" style="justify-content:space-between"><span>Attendance days not verified by Site Admin</span><span class="pill ${unverified?'warn':'good'}">${unverified}</span></div><div class="row" style="justify-content:space-between"><span>Check requests in process</span><span class="pill ${crOpen?'warn':'good'}">${crOpen}</span></div><div class="row" style="justify-content:space-between"><span>Directory entries without CNIC / NTN</span><span class="pill ${S.dir.filter(d=>!(d.uid&&['CNIC','NTN'].includes(d.idType))).length?'bad':'good'}">${S.dir.filter(d=>!(d.uid&&['CNIC','NTN'].includes(d.idType))).length}</span></div></div></section></div>`;
 }
 function settingsV5(){
   const ce=role()==='CEO',s=S.set;const fld=(k,l,t='number')=>`<div class="f"><label for="sv-${k}">${l}</label><input id="sv-${k}" type="${t}" value="${esc(s[k])}" ${ce?'':'disabled'}></div>`;
   return`<section class="panel"><header><h3>Contractor security and retention</h3><span class="muted">Only the CEO can change these</span></header><div class="form">${fld('securityPct','Security deducted from each bill (%)')}${fld('retentionPct','Retention kept at final bill (%)')}${fld('retentionThreshold','Small / large work limit (Rs)')}${fld('retentionMonthsSmall','Retention months up to the limit')}${fld('retentionMonthsLarge','Retention months above the limit')}${fld('cbEditMinutes','Minutes a submitted bill can be edited')}</div></section>
-  <section class="panel"><header><h3>Document Controller and mess</h3></header><div class="form">${fld('jcoFrom','Attendance check opens','time')}${fld('jcoTo','Attendance check closes','time')}${fld('assetCheckDays','Asset / tool check every (days)')}${fld('messRate','Mess rate per meal (Rs)')}</div></section>
+  <section class="panel"><header><h3>Site Admin and mess</h3></header><div class="form">${fld('jcoFrom','Attendance check opens','time')}${fld('jcoTo','Attendance check closes','time')}${fld('assetCheckDays','Asset / tool check every (days)')}${fld('messRate','Mess rate per meal (Rs)')}</div></section>
   <section class="panel"><header><h3>Hide income from everyone</h3><span class="muted">Client bills and receipts of ticked projects are visible only to you</span></header><div class="list" style="gap:4px">${S.projects.map(p=>`<label class="row"><input type="checkbox" class="hideInc" value="${p.id}" ${(s.hideIncome||[]).includes(p.id)?'checked':''} ${ce?'':'disabled'}> ${esc(p.name)}</label>`).join('')}</div>
   ${ce?`<div class="row"><button class="btn pri" onclick="saveSettingsV5()">Save these settings</button></div>`:''}</section>
-  ${window.LIVE?'':`<section class="panel"><header><h3>Prototype clock</h3><span class="muted">Only in this prototype: pretend it is another time to try time-based rules (Document Controller window, late attendance)</span></header><div class="row"><input id="simT" type="time" value="${esc(S.ui.simTime||'')}"><button class="btn" onclick="S.ui.simTime=document.getElementById('simT').value;render();toast(S.ui.simTime?'Prototype clock set to '+S.ui.simTime+'.':'Using the real time.')}">Set</button><button class="btn" onclick="S.ui.simTime='';render()">Use real time</button></div></section>`}`;
+  ${window.LIVE?'':`<section class="panel"><header><h3>Prototype clock</h3><span class="muted">Only in this prototype: pretend it is another time to try time-based rules (Site Admin window, late attendance)</span></header><div class="row"><input id="simT" type="time" value="${esc(S.ui.simTime||'')}"><button class="btn" onclick="S.ui.simTime=document.getElementById('simT').value;render();toast(S.ui.simTime?'Prototype clock set to '+S.ui.simTime+'.':'Using the real time.')}">Set</button><button class="btn" onclick="S.ui.simTime='';render()">Use real time</button></div></section>`}`;
 }
 function saveSettingsV5(){const s=S.set,ch=[];['securityPct','retentionPct','retentionThreshold','retentionMonthsSmall','retentionMonthsLarge','cbEditMinutes','assetCheckDays','messRate'].forEach(k=>{const v=+document.getElementById('sv-'+k).value;if(!isNaN(v)&&v>=0&&v!==s[k]){ch.push(`${k}: ${s[k]} → ${v}`);s[k]=v}});
   ['jcoFrom','jcoTo'].forEach(k=>{const v=document.getElementById('sv-'+k).value;if(v&&v!==s[k]){ch.push(`${k}: ${s[k]} → ${v}`);s[k]=v}});
@@ -1945,7 +1945,7 @@ function meAdv(emp){const l=(S.advances||[]).filter(x=>x.emp===emp).sort((a,b)=>
 function reqAdvance(){const a=+document.getElementById('avA').value,m=+document.getElementById('avM').value||1,r=document.getElementById('avR').value.trim();if(!(a>0)||!r){toast('Enter the amount and reason.','bad');return}
   const emp=myEmp();S.advances.push({id:nid('AV'),emp,amount:a,months:Math.max(1,Math.min(12,m)),reason:r,status:'Pending',byActor:actor(),ts:Date.now()});notify(['PD','CEO'],`${who(emp).name} requested an advance of ${rs(a)}.`);render();toast('Advance request sent to PD / CEO.')}
 function meMess(emp){const rows=(S.mess||[]).filter(x=>x.entries[emp]).sort((a,b)=>b.date<a.date?-1:1);const byM={};rows.forEach(x=>{const m=monthOf(x.date);byM[m]=(byM[m]||0)+ +x.entries[emp]});
-  return`<section class="panel"><header><h3>Mess</h3><span class="muted">Marked by Document Controller; ${rs(S.set.messRate)} per meal, deducted from salary</span></header><div class="tw"><table><thead><tr><th>Month</th><th class="n">Meals</th><th class="n">Deduction</th></tr></thead><tbody>${Object.entries(byM).map(([m,n])=>`<tr><td>${m}</td><td class="n">${n}</td><td class="n">${rs(n*S.set.messRate)}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">No meals recorded.</td></tr>'}</tbody></table></div>
+  return`<section class="panel"><header><h3>Mess</h3><span class="muted">Marked by Site Admin; ${rs(S.set.messRate)} per meal, deducted from salary</span></header><div class="tw"><table><thead><tr><th>Month</th><th class="n">Meals</th><th class="n">Deduction</th></tr></thead><tbody>${Object.entries(byM).map(([m,n])=>`<tr><td>${m}</td><td class="n">${n}</td><td class="n">${rs(n*S.set.messRate)}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">No meals recorded.</td></tr>'}</tbody></table></div>
   <div class="tw"><table><tbody>${rows.slice(0,15).map(x=>`<tr><td>${fmtD(x.date)}</td><td>${esc(proj(x.project).name)}</td><td class="n">${x.entries[emp]} meal(s)</td></tr>`).join('')}</tbody></table></div></section>`}
 function meAssets(emp){const a=S.assets.filter(x=>x.holderEmp===emp);
   return`<section class="panel"><header><h3>Assets in my charge</h3></header>${a.length?`<div class="tw"><table><thead><tr><th>ID</th><th>Asset</th><th>Project</th><th>Since</th></tr></thead><tbody>${a.map(x=>`<tr><td class="mono">${x.id}</td><td>${esc(x.name)}${x.reg?` <span class="muted mono">${esc(x.reg)}</span>`:''}</td><td>${esc(proj(x.project).name)}</td><td>${x.since?fmtD(x.since):''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No company assets in your charge.</div>'}</section>`}
@@ -2158,9 +2158,9 @@ const TRADES=['Labour','Mason','Electrician','Plumber','Carpenter','Shuttering C
 const REG={
   Vendor:{title:'Vendor registration form',by:['GM','LP','PD','CEO'],byText:'Purchase staff',fields:[['name','Business name',1],['idType','Unique ID type',1,'sel:NTN,CNIC'],['uid','NTN / CNIC number',1],['strn','Sales tax registration (STRN)'],['owner','Owner / proprietor',1],['contactPerson','Contact person',1],['contact','Phone',1],['email','Email (purchase orders are sent here)',1],['address','Business address',1],['city','City',1],['supplies','Materials supplied',1,'mats'],['bank','Bank name'],['acctTitle','Account title'],['iban','IBAN'],['terms','Credit terms (days)',0,'num'],['since','In business since (year)',0,'num'],['refs','References (other clients)']]},
   Contractor:{title:'Contractor registration form',by:['QS','SI','PD','CEO'],byText:'QS or Site Incharge',fields:[['name','Contractor / firm name',1],['idType','Unique ID type',1,'sel:CNIC,NTN'],['uid','CNIC / NTN number',1],['father',"Father's name (individual contractor)"],['contact','Phone',1],['email','Email'],['address','Address',1],['city','City',1],['works','Work done',1,'works'],['team','Usual team size',1,'num'],['experience','Past projects and experience',1],['equipment','Own tools and equipment'],['project','Current project',0,'project'],['bank','Bank name'],['acctTitle','Account title'],['iban','IBAN'],['refs','References']]},
-  Labour:{title:'Labour registration form',by:['SI','JCO','PD','CEO'],byText:'Site Incharge or Document Controller',fields:[['name','Full name',1],['father',"Father's name",1],['idType','Unique ID type',1,'sel:CNIC,Parent CNIC'],['uid','CNIC number'],['parentCnic',"Parent's CNIC (only if no own CNIC)"],['dob','Date of birth',1,'date'],['contact','Phone',1],['address','Permanent address',1],['trade','Trade',1,'trade'],['rate','Daily wage (Rs)',1,'num'],['project','Project',1,'project'],['blood','Blood group',1,'blood'],['emergency','Emergency contact',1],['emRel','Relation of emergency contact',1],['experience','Experience (years)',0,'num']]},
-  'Contractor Labour':{title:'Contractor labour registration form',by:['SI','JCO','PD','CEO'],byText:'Site Incharge or Document Controller',fields:[['name','Full name',1],['father',"Father's name",1],['contractor','Contractor',1,'contractor'],['idType','Unique ID type',1,'sel:CNIC,Parent CNIC'],['uid','CNIC number'],['parentCnic',"Parent's CNIC (only if no own CNIC)"],['dob','Date of birth',1,'date'],['contact','Phone',1],['address','Permanent address',1],['trade','Trade',1,'trade'],['project','Project',1,'project'],['blood','Blood group',1,'blood'],['emergency','Emergency contact',1],['emRel','Relation of emergency contact',1]]},
-  Employee:{title:'Staff registration form',by:['JCO','PD','CEO'],byText:'Document Controller or the staff member',fields:[['name','Full name',1],['father',"Father's name",1],['idType','Unique ID type',1,'sel:CNIC'],['uid','CNIC number',1],['dob','Date of birth',1,'date'],['contact','Phone',1],['email','Email'],['address','Permanent address',1],['trade','Designation',1],['project','Project',1,'project'],['joinDate','Joining date',1,'date'],['qualification','Qualification',1],['blood','Blood group',1,'blood'],['emergency','Emergency contact',1],['emRel','Relation of emergency contact',1],['bank','Bank name'],['acctTitle','Account title'],['iban','IBAN'],['salary','Monthly salary (Rs) · PD / CEO only',0,'salary']]}};
+  Labour:{title:'Labour registration form',by:['SI','JCO','PD','CEO'],byText:'Site Incharge or Site Admin',fields:[['name','Full name',1],['father',"Father's name",1],['idType','Unique ID type',1,'sel:CNIC,Parent CNIC'],['uid','CNIC number'],['parentCnic',"Parent's CNIC (only if no own CNIC)"],['dob','Date of birth',1,'date'],['contact','Phone',1],['address','Permanent address',1],['trade','Trade',1,'trade'],['rate','Daily wage (Rs)',1,'num'],['project','Project',1,'project'],['blood','Blood group',1,'blood'],['emergency','Emergency contact',1],['emRel','Relation of emergency contact',1],['experience','Experience (years)',0,'num']]},
+  'Contractor Labour':{title:'Contractor labour registration form',by:['SI','JCO','PD','CEO'],byText:'Site Incharge or Site Admin',fields:[['name','Full name',1],['father',"Father's name",1],['contractor','Contractor',1,'contractor'],['idType','Unique ID type',1,'sel:CNIC,Parent CNIC'],['uid','CNIC number'],['parentCnic',"Parent's CNIC (only if no own CNIC)"],['dob','Date of birth',1,'date'],['contact','Phone',1],['address','Permanent address',1],['trade','Trade',1,'trade'],['project','Project',1,'project'],['blood','Blood group',1,'blood'],['emergency','Emergency contact',1],['emRel','Relation of emergency contact',1]]},
+  Employee:{title:'Staff registration form',by:['JCO','PD','CEO'],byText:'Site Admin or the staff member',fields:[['name','Full name',1],['father',"Father's name",1],['idType','Unique ID type',1,'sel:CNIC'],['uid','CNIC number',1],['dob','Date of birth',1,'date'],['contact','Phone',1],['email','Email'],['address','Permanent address',1],['trade','Designation',1],['project','Project',1,'project'],['joinDate','Joining date',1,'date'],['qualification','Qualification',1],['blood','Blood group',1,'blood'],['emergency','Emergency contact',1],['emRel','Relation of emergency contact',1],['bank','Bank name'],['acctTitle','Account title'],['iban','IBAN'],['salary','Monthly salary (Rs) · PD / CEO only',0,'salary']]}};
 function regMissing(d){const f=REG[d.type];if(!f)return[];return f.fields.filter(x=>x[2]&&x[0]!=='uid'&&x[0]!=='parentCnic').filter(([k])=>{const v=d[k];return v==null||v===''||(Array.isArray(v)&&!v.length)}).map(x=>x[1]).concat(!d.uid&&!(d.idType==='Parent CNIC'&&d.parentCnic)?['CNIC / NTN']:[])}
 function regField([k,l,req,t],d,dis){const v=d[k]??'',id='rg-'+k,lab=`<label for="${id}">${esc(l)}${req?' *':''}</label>`,D=dis?'disabled':'';
   if(t==='cnicimg'){const cur=(S.ui.regImg||{})[k]||v;return`<div class="f">${lab}<div class="row" style="gap:8px;align-items:center">${cur?`<img src="${photoSrc(cur)}" alt="${esc(l)}" style="width:96px;height:60px;object-fit:cover;border:1px solid var(--line);border-radius:4px">`:'<span class="muted" style="font-size:12px">No photo</span>'}<input id="${id}" type="file" accept="image/*" capture="environment" onchange="cnicPick(this,'${k}')" ${D}></div></div>`}
@@ -2199,7 +2199,7 @@ function regSave(id,T){const rec=regRead(T,false);if(!regCheck(rec,id))return;if
     const pre={Vendor:'V',Contractor:'SC',Labour:'L','Contractor Labour':'CL',Employee:'E'}[T];d=Object.assign({id:nid(pre),type:T},rec);if(['Vendor','Contractor'].includes(T)){d.regStatus='Pending approval';d.regByActor=actor();notify(['PD','CEO'],`New ${T.toLowerCase()} registration: ${d.name}. Approve it before use.`)}S.dir.push(d)}
   S.ui.regPhoto=null;S.ui.regImg={};d.regBy=actorName();d.regDate=TODAY;const m=regMissing(d);d.regComplete=!m.length;dirStamp(d,was);closeModal();render();toast(`${d.id} ${id?'saved':'registered'}.`+(m.length?` Still missing: ${m.slice(0,4).join(', ')}${m.length>4?'…':''}.`:' Registration complete. It can be changed for one hour, then it locks.'))}
 function meDetails(emp){const d=who(emp),m=regMissing(d);return`<section class="panel"><header><h3>My registration</h3>${m.length?`<span class="pill bad">Missing: ${esc(m.slice(0,4).join(', '))}${m.length>4?'…':''}</span>`:'<span class="pill good">Complete</span>'}</header>
-  <div class="muted">Fill in or correct your own details. Document Controller can also complete them. Your salary is set by PD / CEO.</div>${regFormHtml('Employee',d,true)}<div class="row"><button class="btn pri" onclick="saveMyDetails()">Save my details</button></div></section>`}
+  <div class="muted">Fill in or correct your own details. Site Admin can also complete them. Your salary is set by PD / CEO.</div>${regFormHtml('Employee',d,true)}<div class="row"><button class="btn pri" onclick="saveMyDetails()">Save my details</button></div></section>`}
 function saveMyDetails(){const emp=myEmp(),rec=regRead('Employee',true);if(!regCheck(rec,emp))return;['salary','kinds','type','id'].forEach(k=>delete rec[k]);if(S.ui.regPhoto)rec.photo=S.ui.regPhoto;const d=who(emp),was=!regMissing(d).length;
   if(dirLocked(d)&&role()!=='CEO'){const why=(document.getElementById('dcWhy')?.value||'').trim();if(!why){toast('Write the reason for the change.','bad');return}if(dirRequest(d,rec,why)){S.ui.regPhoto=null;S.ui.regImg={};render();toast('Change request sent to Admin / CEO.')}return}
   Object.assign(d,rec);S.ui.regPhoto=null;S.ui.regImg={};d.regBy=actorName()+' (self)';d.regDate=TODAY;d.regComplete=!regMissing(d).length;dirStamp(d,was);render();toast('Your details are saved.')}
@@ -2646,7 +2646,7 @@ const CNIC_F=[['cnicFront','CNIC front photo',1,'cnicimg'],['cnicBack','CNIC bac
 Object.entries(REG).forEach(([T,R])=>{if(!R.fields.some(f=>f[0]==='cnicFront')){const i=R.fields.findIndex(f=>f[0]==='parentCnic'||f[0]==='uid');const lab=T==='Vendor'?["Owner's CNIC front photo","Owner's CNIC back photo"]:T==='Labour'||T==='Contractor Labour'?['CNIC front photo (own, or parent\'s)','CNIC back photo (own, or parent\'s)']:['CNIC front photo','CNIC back photo'];
   R.fields.splice(i+1,0,['cnicFront',lab[0],1,'cnicimg'],['cnicBack',lab[1],1,'cnicimg'])}});
 REG.Vendor.by=['GM','LP','PD','CEO'];REG.Contractor.by=['QS','SI','PD','CEO'];REG.Labour.by=['SI','JCO','PD','CEO'];REG['Contractor Labour'].by=['SI','JCO','PD','CEO'];REG.Employee.by=['JCO','HR','PD','CEO'];
-['Labour','Contractor Labour'].forEach(T=>REG[T].byText='Site Incharge or Document Controller');REG.Employee.byText='Document Controller, HR Manager or the staff member';
+['Labour','Contractor Labour'].forEach(T=>REG[T].byText='Site Incharge or Site Admin');REG.Employee.byText='Site Admin, HR Manager or the staff member';
 
 /* ============ V8 · PDFs: purchase orders, local purchases, contractor bills, payslips ============ */
 const DOC_ROLES=['LP','GM','PD','CEO','QS','SI','JCO','CM'];
@@ -2677,7 +2677,7 @@ function pDocs(){const t=tab('docs','po');const mine=x=>myProjects().includes(x.
 
 /* ============ V8 · Excel: inventory upload and full backup ============ */
 function pExcel(){const r=role();return head('Excel upload & backup','Bring existing records into the system from Excel, and keep a safety copy of everything.')+`
-  ${['JCO','PD','CEO'].includes(r)?`<section class="panel"><header><h3>Inventory (store and site stock)</h3><span class="muted">Document Controller, PD, Admin or CEO</span></header><ol class="muted" style="margin:0;padding-left:20px;line-height:1.7"><li>Download the template; the Lists sheet has the exact material names and locations.</li><li>Write the quantity you counted for each material at each location.</li><li>Upload. Stock at each location is set to your counted quantity; the difference is recorded as a stock count adjustment.</li></ol>
+  ${['JCO','PD','CEO'].includes(r)?`<section class="panel"><header><h3>Inventory (store and site stock)</h3><span class="muted">Site Admin, PD, Admin or CEO</span></header><ol class="muted" style="margin:0;padding-left:20px;line-height:1.7"><li>Download the template; the Lists sheet has the exact material names and locations.</li><li>Write the quantity you counted for each material at each location.</li><li>Upload. Stock at each location is set to your counted quantity; the difference is recorded as a stock count adjustment.</li></ol>
    <div class="row"><button class="btn" onclick="invTemplate()">Download inventory template</button></div><div class="f"><label for="invFile">Filled inventory file</label><input id="invFile" type="file" accept=".xlsx,.xls,.csv" onchange="invFile(this)"></div><div id="invOut"></div></section>`:''}
   ${r==='CEO'?`<section class="panel"><header><h3>Vendors, contractors, labour and staff</h3><span class="muted">Admin or CEO only</span></header><div class="row"><button class="btn" onclick="bulkModal('')">Bulk upload from Excel</button><button class="btn" onclick="dirExport()">Download Directory as Excel</button></div></section>
   <section class="panel"><header><h3>Full backup</h3><span class="muted">Admin or CEO only</span></header><div class="muted">Downloads every record in the system as one Excel file, one sheet per kind of record. Keep it on Google Drive as a safety copy.</div><div class="row"><button class="btn pri" onclick="fullBackup()">Download full backup</button></div></section>`:''}`}
@@ -2782,7 +2782,7 @@ function dashV8(){const r=role();let h='';if(['GM','PD','CEO'].includes(r))h+=fu
 /* ============ V8 · seed ============ */
 function seedV8(s){
   s.ver=8;
-  s.users.find(u=>u.id==='U12').name='Document Controller Gujranwala (sample)';
+  s.users.find(u=>u.id==='U12').name='Site Admin Gujranwala (sample)';
   s.users.push({id:'U17',name:'Admin (sample)',roles:['ADM'],projects:'all',loginId:'admin'},{id:'U18',name:'Cashier A (sample)',roles:['CSH'],emp:'E-0005',projects:['PRJ-01'],loginId:'cashier.a'},{id:'U19',name:'HR Manager (sample)',roles:['HR'],projects:'all',loginId:'hr.manager'});
   Object.assign(s.set,{hr:Object.assign({},HR_DEF),pdPRLimit:500000,pdSalaryLimit:150000,cashRemindDays:7});
   s.centres=[{id:'CC-01',name:'Main Office Lahore',kind:'Main office',city:'Lahore',alloc:{},projects:[]},{id:'CC-02',name:'Site Office Gujranwala',kind:'Site office',city:'Gujranwala',alloc:{'PRJ-01':50,'PRJ-02':50},projects:['PRJ-01','PRJ-02']},{id:'CC-03',name:'Staff House Gujranwala',kind:'Accommodation',city:'Gujranwala',alloc:{'PRJ-01':50,'PRJ-02':50},projects:['PRJ-01','PRJ-02']}];s.seq.CC=3;
@@ -2795,7 +2795,7 @@ function seedV8(s){
   (s.staffAtt||[]).forEach((a,i)=>{if(a.date<TODAY){const short=i%11===3;const ar=hm2m(a.arrival)||540;const lv=ar+(short?6*60+20:8*60+15+(i%5)*10);a.leaving=String(Math.floor(lv/60)).padStart(2,'0')+':'+String(lv%60).padStart(2,'0')}});
   // staff meals by meal in the last three days
   (s.mess||[]).forEach((x,i)=>{['E-0001','E-0003','E-0004','E-0005','E-0007'].forEach((e,j)=>{if(x.entries[e])x.entries[e]={b:j%2,l:1,d:(i+j)%2}})});
-  s.mess.push({id:'MS-0010',project:'PRJ-01',date:D(-4),entries:{'E-0006':{b:1,l:1,d:1},'E-0004':{b:1,l:1,d:1}},by:'Document Controller Gujranwala (sample)'});s.seq.MS=10;
+  s.mess.push({id:'MS-0010',project:'PRJ-01',date:D(-4),entries:{'E-0006':{b:1,l:1,d:1},'E-0004':{b:1,l:1,d:1}},by:'Site Admin Gujranwala (sample)'});s.seq.MS=10;
   s.spends.push({id:'SP-0101',emp:'E-0001',cat:'Fuel',source:'company',date:D(-9),amount:3300,paidTo:'PSO Pump GT Road',desc:'Bike',project:'PRJ-01',vehicle:'LEA-1234',odo:12010,litres:11,status:'Accepted',byActor:'U05',ts:Date.now()-9*864e5},
     {id:'SP-0102',emp:'E-0001',cat:'Fuel',source:'company',date:D(-5),amount:3600,paidTo:'PSO Pump GT Road',desc:'Bike',project:'PRJ-01',vehicle:'LEA-1234',odo:12480,litres:12,status:'Accepted',byActor:'U05',ts:Date.now()-5*864e5},
     {id:'SP-0103',emp:'E-0001',cat:'Fuel',source:'company',date:D(-1),amount:3600,paidTo:'Shell Kamoke',desc:'Bike',project:'PRJ-01',vehicle:'LEA-1234',odo:12610,litres:12,status:'Accepted',byActor:'U05',ts:Date.now()-864e5},
@@ -2807,7 +2807,7 @@ function seedV8(s){
     {id:'TK-0003',title:'Update stock register for cement',details:'Count and compare with app.',project:'PRJ-01',due:D(0),prio:'Urgent',toUid:'U08',to:'E-0014',toName:'Store Assistant Gujranwala (sample)',byUid:'U07',byEmp:'E-0003',byName:'Store Incharge Gujranwala (sample)',byActor:'U07',status:'Done',ts:Date.now()-2*864e5,log:[{ts:Date.now()-3600e3,who:'Store Assistant Gujranwala (sample)',t:'Done: counted 312 bags, matches app'}]}];s.seq.TK=3;
   s.chats=[{id:'CH-0001',room:'grp:PRJ-01',from:'U02',fromName:'Project Director (sample)',text:'Slab casting tomorrow 7 am. Concrete pump confirmed?',ts:Date.now()-5*3600e3},{id:'CH-0002',room:'grp:PRJ-01',from:'U05',fromName:'Site Incharge A (sample)',text:'Yes sir, pump and 6 transit mixers confirmed.',ts:Date.now()-4.8*3600e3},
     {id:'CH-0003',room:dmRoom('U04','U05'),from:'U04',fromName:'DPM / CM Gujranwala (sample)',text:'Please send the labour count before 10.',ts:Date.now()-2*3600e3},{id:'CH-0004',room:dmRoom('U01','U02'),from:'U02',fromName:'Project Director (sample)',text:'Monthly report ready for review.',ts:Date.now()-30*60000}];s.seq.CH=4;
-  s.dirChanges=[{id:'DC-0001',dir:'E-0003',name:(s.dir.find(d=>d.id==='E-0003')||{}).name||'',changes:{contact:['0301-5500030','0300-1234567']},why:'Changed his number',by:'Document Controller Gujranwala (sample)',byRole:'JCO',byActor:'U12',ts:Date.now()-3600e3,status:'Pending'}];s.seq.DC=1;
+  s.dirChanges=[{id:'DC-0001',dir:'E-0003',name:(s.dir.find(d=>d.id==='E-0003')||{}).name||'',changes:{contact:['0301-5500030','0300-1234567']},why:'Changed his number',by:'Site Admin Gujranwala (sample)',byRole:'JCO',byActor:'U12',ts:Date.now()-3600e3,status:'Pending'}];s.seq.DC=1;
   s.dir.forEach(d=>{d.regComplete=!regMissing(d).length;if(d.regComplete)d.completedAt=Date.now()-2*LOCK_MS});
 }
 
@@ -2829,7 +2829,7 @@ const HELP={
  QS:[['BOQ and ceilings','QS & Planning → BOQ: enter quantities and rates; PD / CEO approve before they take effect.'],['Contractor registration','Directory → Contractor registration form, with CNIC photos.'],['Payment checks','Approvals: check contractor payment requests against measured work.']],
  LP:[['Cash purchase','Purchase → Cash purchase: choose vendor and items, take a clear photo of the bill, and submit. Spending above the daily cashier limit needs approval.'],['Vendor registration','Directory → Vendor registration form, with the owner\'s CNIC photos.'],['PDFs','PO & Bill PDFs: download your purchase bills.']],
  AC:[['Payments','Accounts → Payment requisitions: pay only approved requests, and record the payment.'],['Staff spending','Accounts → Staff accounts: accept or reject spending from company cash.'],['Office expenses','Accounts → Offices & houses: book rent, bills and main office expenses.'],['Bank','Accounts → Bank: upload statements or link the Google Sheet.']],
- JCO:[['Labour check','Document Controller → Attendance check: verify labour between 10:00 and 17:00.'],['Material receipts','Verify materials received at site against the bills.'],['Assets','Check assets and tools every 3 days.'],['Mess','Document Controller → Mess: tick breakfast, lunch and dinner for staff, and meal counts for labour, each day.'],['Registrations','Directory: fill staff and labour registration forms with CNIC front and back photos. After one hour a record locks; changes then need Admin / CEO.'],['Inventory upload','Excel upload & backup: download the inventory template, fill the counted quantities, and upload.']],
+ JCO:[['Labour check','Site Admin → Attendance check: verify labour between 10:00 and 17:00.'],['Material receipts','Verify materials received at site against the bills.'],['Assets','Check assets and tools every 3 days.'],['Mess','Site Admin → Mess: tick breakfast, lunch and dinner for staff, and meal counts for labour, each day.'],['Registrations','Directory: fill staff and labour registration forms with CNIC front and back photos. After one hour a record locks; changes then need Admin / CEO.'],['Inventory upload','Excel upload & backup: download the inventory template, fill the counted quantities, and upload.']],
  CSH:[['Wages','Wages: when a wage payment is paid to you, mark each labourer paid as you hand over the money.'],['Cash','Your company cash and site cash book are in My HR → Ledger. Submit bills for everything you spend.']],
  STF:[],
  VN:[['Purchase orders','See orders sent to you, acknowledge them, and mark dispatch.']],
@@ -2862,7 +2862,7 @@ function applyLang(){topButtons();const ur=getLang()==='ur';const hb=document.ge
 
 /* ============ V8 · Urdu words (menus, buttons, headings, forms) ============ */
 Object.assign(UR,{
-"Dashboard":"ڈیش بورڈ","Approvals":"منظوریاں","My Tasks":"میرے کام","Chat":"چیٹ","Purchase":"خریداری","Site Reports":"سائٹ رپورٹس","Store":"اسٹور","QS & Planning":"کیو ایس اور منصوبہ بندی","Wages":"اجرتیں","Document Controller":"ڈاکومنٹ کنٹرولر","Accounts":"اکاؤنٹس","PO & Bill PDFs":"پی او اور بل پی ڈی ایف","Directory":"ڈائریکٹری","HR & Payroll":"ایچ آر اور پے رول","My HR":"میرا ایچ آر","Progress Gallery":"پیش رفت گیلری","Excel upload & backup":"ایکسل اپ لوڈ اور بیک اپ","Users & Roles":"صارفین اور کردار","Limits & Rules":"حدود اور قواعد","Vendor Portal":"وینڈر پورٹل","Contractor Portal":"ٹھیکیدار پورٹل",
+"Dashboard":"ڈیش بورڈ","Approvals":"منظوریاں","My Tasks":"میرے کام","Chat":"چیٹ","Purchase":"خریداری","Site Reports":"سائٹ رپورٹس","Store":"اسٹور","QS & Planning":"کیو ایس اور منصوبہ بندی","Wages":"اجرتیں","Site Admin":"ڈاکومنٹ کنٹرولر","Accounts":"اکاؤنٹس","PO & Bill PDFs":"پی او اور بل پی ڈی ایف","Directory":"ڈائریکٹری","HR & Payroll":"ایچ آر اور پے رول","My HR":"میرا ایچ آر","Progress Gallery":"پیش رفت گیلری","Excel upload & backup":"ایکسل اپ لوڈ اور بیک اپ","Users & Roles":"صارفین اور کردار","Limits & Rules":"حدود اور قواعد","Vendor Portal":"وینڈر پورٹل","Contractor Portal":"ٹھیکیدار پورٹل",
 "Signed in":"لاگ اِن","Acting as":"بطور","Project":"پروجیکٹ","Sign out":"لاگ آؤٹ","Logged in as":"لاگ اِن بطور",
 "CEO":"سی ای او","Admin":"ایڈمن","Project Director":"پروجیکٹ ڈائریکٹر","HR Manager":"ایچ آر مینیجر","GM / PM":"جی ایم / پی ایم","DPM / CM":"ڈی پی ایم / سی ایم","Site Incharge / Supervisor":"سائٹ انچارج / سپروائزر","Site Incharge":"سائٹ انچارج","Store Incharge":"اسٹور انچارج","Store Assistant":"اسٹور اسسٹنٹ","QS / AQS":"کیو ایس / اے کیو ایس","Site Purchaser":"سائٹ پرچیزر","Accountant":"اکاؤنٹنٹ","Cashier":"کیشیئر","Staff":"عملہ","Vendor (portal)":"وینڈر (پورٹل)","Contractor (portal)":"ٹھیکیدار (پورٹل)",
 "Employee":"ملازم","Employees":"ملازمین","Labour":"مزدور","Labours":"مزدور","Vendor":"وینڈر","Vendors":"وینڈرز","Contractor":"ٹھیکیدار","Contractors":"ٹھیکیدار","Contractor Labour":"ٹھیکیدار کے مزدور","Contractor labour":"ٹھیکیدار کے مزدور","All":"سب","Mason":"مستری","Electrician":"الیکٹریشن","Plumber":"پلمبر","Carpenter":"بڑھئی","Shuttering Carpenter":"شٹرنگ کارپینٹر","Tile Fixer":"ٹائل فکسر","Painter":"پینٹر","Guard":"گارڈ","Site Engineer":"سائٹ انجینئر",
@@ -2878,7 +2878,7 @@ Object.assign(UR,{
 "Vendor registration form":"وینڈر رجسٹریشن فارم","Contractor registration form":"ٹھیکیدار رجسٹریشن فارم","Labour registration form":"مزدور رجسٹریشن فارم","Contractor labour registration form":"ٹھیکیدار کے مزدور کا رجسٹریشن فارم","Staff registration form":"عملہ رجسٹریشن فارم","Open form":"فارم کھولیں","Registration":"رجسٹریشن","Trade / post":"پیشہ / عہدہ","Contact":"رابطہ","Only without CNIC / NTN":"صرف بغیر شناختی کارڈ / این ٹی این","Search name, ID, CNIC or old code":"نام، آئی ڈی، شناختی کارڈ یا پرانا کوڈ تلاش کریں","MYSCON Directory":"مائسکون ڈائریکٹری","Bulk upload from Excel":"ایکسل سے ایک ساتھ اپ لوڈ","Download Directory as Excel":"ڈائریکٹری ایکسل میں ڈاؤن لوڈ کریں","Directory change requests":"ڈائریکٹری میں تبدیلی کی درخواستیں","Field":"خانہ","Now":"اب","Requested":"درخواست کردہ","Approve change":"تبدیلی منظور کریں","Note (needed to reject)":"نوٹ (مسترد کرنے کے لیے ضروری)","Reason (needed to reject)":"وجہ (مسترد کرنے کے لیے ضروری)","Reason / note (needed to reject)":"وجہ / نوٹ (مسترد کرنے کے لیے ضروری)",
 "HR terms":"ایچ آر شرائط","Living":"رہائش","Monthly salary":"ماہانہ تنخواہ","Earned this month":"اس مہینے کمائی","Salary balance":"تنخواہ بقایا","Cash in hand":"ہاتھ میں نقدی","Staff attendance":"عملے کی حاضری","Paid days":"ادا شدہ دن","Payroll":"پے رول","Salary":"تنخواہ","Early (cut)":"جلد روانگی (کٹوتی)","Off":"چھٹی","Advance recovery":"ایڈوانس وصولی","Reimburse":"واپسی","Net pay":"خالص تنخواہ","Cost to company":"کمپنی پر لاگت","Employee ledgers":"ملازمین کے کھاتے","Fuel log":"فیول ریکارڈ","Cash reminders":"نقدی یاد دہانی","Location log":"مقام کا ریکارڈ","Bike / vehicle":"بائیک / گاڑی","Cash held":"پاس نقدی","Oldest part received":"سب سے پرانی وصولی","HR policy settings":"ایچ آر پالیسی سیٹنگز","Casual leaves per year":"سالانہ اتفاقیہ چھٹیاں","Sick leaves per year at full pay":"سالانہ پوری تنخواہ والی بیماری کی چھٹیاں","Site injury sick leaves at full pay":"سائٹ پر چوٹ کی پوری تنخواہ والی چھٹیاں","Resident holidays per month":"ماہانہ رہائشی چھٹیاں","Minimum working hours per day":"روزانہ کم از کم اوقاتِ کار","Early leaves per month not deducted":"ماہانہ معاف جلد روانگیاں","Mess (Lunch) rate per lunch (Rs)":"میس (دوپہر) ریٹ فی کھانا (روپے)","Cash reminder after (days)":"نقدی یاد دہانی (دنوں بعد)","Other rules shown to all staff":"تمام عملے کو دکھائے جانے والے دیگر قواعد","Save HR policy":"ایچ آر پالیسی محفوظ کریں","Salary balance owed":"واجب الادا تنخواہ","Company cash held":"پاس کمپنی نقدی","Attendance locations":"حاضری کے مقامات","Project site":"پروجیکٹ سائٹ","Distance":"فاصلہ","GPS accuracy":"جی پی ایس درستگی","Company cash not accounted for":"کمپنی نقدی جس کا حساب نہیں دیا گیا",
 "Leave requests":"چھٹی کی درخواستیں","Advance requests":"ایڈوانس کی درخواستیں","Fuel, mobile and expense claims":"فیول، موبائل اور اخراجات کے دعوے","Leave requests waiting for you.":"چھٹی کی درخواستیں آپ کی منتظر ہیں۔","Social posts":"سوشل پوسٹس","Review in Progress Gallery":"پیش رفت گیلری میں دیکھیں","Vendor and contractor registrations":"وینڈر اور ٹھیکیدار رجسٹریشنز","Purchase requests (credit)":"خریداری کی درخواستیں (ادھار)","PO amendments and cancellations":"پی او میں ترمیم اور منسوخی","Rate list changes":"ریٹ لسٹ میں تبدیلیاں","Local cash purchases":"مقامی نقد خریداری","Payment requisitions":"ادائیگی کی درخواستیں","BOQ ceiling postings from QS":"کیو ایس کی بی او کیو حدیں","Asset issuance vouchers":"اثاثہ اجرا واؤچرز","Contractor bills":"ٹھیکیدار بل","Approve and send PO":"منظور کریں اور پی او بھیجیں","PD daily limit used":"پی ڈی کی روزانہ حد استعمال",
-"Purchase orders":"پرچیز آرڈرز","Local purchases":"مقامی خریداری","Sub-contractor bills":"سب کنٹریکٹر بل","PDF":"پی ڈی ایف","Inventory (store and site stock)":"انوینٹری (اسٹور اور سائٹ اسٹاک)","Download inventory template":"انوینٹری ٹیمپلیٹ ڈاؤن لوڈ کریں","Filled inventory file":"بھری ہوئی انوینٹری فائل","Admin or CEO only":"صرف ایڈمن یا سی ای او","Vendors, contractors, labour and staff":"وینڈرز، ٹھیکیدار، مزدور اور عملہ","Full backup":"مکمل بیک اپ","Download full backup":"مکمل بیک اپ ڈاؤن لوڈ کریں","Document Controller, PD, Admin or CEO":"ڈاکومنٹ کنٹرولر، پی ڈی، ایڈمن یا سی ای او",
+"Purchase orders":"پرچیز آرڈرز","Local purchases":"مقامی خریداری","Sub-contractor bills":"سب کنٹریکٹر بل","PDF":"پی ڈی ایف","Inventory (store and site stock)":"انوینٹری (اسٹور اور سائٹ اسٹاک)","Download inventory template":"انوینٹری ٹیمپلیٹ ڈاؤن لوڈ کریں","Filled inventory file":"بھری ہوئی انوینٹری فائل","Admin or CEO only":"صرف ایڈمن یا سی ای او","Vendors, contractors, labour and staff":"وینڈرز، ٹھیکیدار، مزدور اور عملہ","Full backup":"مکمل بیک اپ","Download full backup":"مکمل بیک اپ ڈاؤن لوڈ کریں","Site Admin, PD, Admin or CEO":"ڈاکومنٹ کنٹرولر، پی ڈی، ایڈمن یا سی ای او",
 "Ledgers":"کھاتے","Cash book":"کیش بک","Staff accounts":"عملے کے کھاتے","Offices & houses":"دفاتر اور رہائش گاہیں","Income":"آمدنی","Main office":"مرکزی دفتر","Site office":"سائٹ آفس","Expense this month":"اس مہینے کا خرچ","Shared to projects":"پروجیکٹس میں تقسیم","Not shared (head-office cost)":"تقسیم نہیں (ہیڈ آفس خرچ)","Office / camp / house share":"دفتر / کیمپ / رہائش کا حصہ","Salary share":"تنخواہ کا حصہ","Total overhead":"کل بالائی خرچ","Not shared to any project":"کسی پروجیکٹ میں تقسیم نہیں","Book an office, camp or house expense":"دفتر، کیمپ یا رہائش کا خرچ درج کریں","Book expense":"خرچ درج کریں","Add office, camp or staff house":"دفتر، کیمپ یا اسٹاف ہاؤس شامل کریں","Paid by":"ادائیگی از","Spending from company cash to check":"کمپنی نقدی سے اخراجات کی جانچ","Salary paid (all time)":"ادا شدہ تنخواہ (کل)","Spent on company's behalf":"کمپنی کی طرف سے خرچ","Release payment":"ادائیگی جاری کریں","New Payment Requisition":"نئی ادائیگی کی درخواست","Pay to":"ادائیگی برائے","Against bill":"بل کے مقابل","Advance (no bill)":"ایڈوانس (بغیر بل)","Submit for approval":"منظوری کے لیے جمع کرائیں",
 "Fuel · daily":"فیول · روزانہ","Online now":"اس وقت آن لائن","Staff salaries payable":"عملے کی واجب الادا تنخواہیں","Company cash with staff":"عملے کے پاس کمپنی نقدی","Labour wages payable":"مزدوروں کی واجب الادا اجرت","Labour wages payable on your projects":"آپ کے پروجیکٹس پر واجب الادا اجرت","Verified, not yet requested":"تصدیق شدہ، ابھی درخواست نہیں","Requested, not paid":"درخواست شدہ، ادا نہیں","Paid to cashier, not given out":"کیشیئر کو ادا، تقسیم نہیں","Vendors payable · ageing":"وینڈرز کو واجب الادا · مدت","Contractors payable · ageing":"ٹھیکیداروں کو واجب الادا · مدت","Credit purchases · this month":"ادھار خریداری · اس مہینے","Cash purchases · this month":"نقد خریداری · اس مہینے","Payables outstanding":"واجب الادا رقوم","Alert log":"الرٹس کا ریکارڈ",
 "Opening":"آغاز","Closing":"اختتام","Opening report":"آغاز رپورٹ","Closing report":"اختتامی رپورٹ","Submit opening report":"آغاز رپورٹ جمع کرائیں","Labour attendance":"مزدوروں کی حاضری","Check requests":"چیک کی درخواستیں","Photos":"تصاویر","Attendance check":"حاضری کی جانچ","Material receipts":"مٹیریل کی وصولی","Assets and tools":"اثاثے اور اوزار","ID cards":"شناختی کارڈز","Issue card":"کارڈ جاری کریں","Inventory":"انوینٹری","Receive (GRN)":"وصولی (جی آر این)","Issue material":"مٹیریل جاری کریں","Returns":"واپسیاں","Tools":"اوزار","Work activities":"کام کی سرگرمیاں","BOQ & ceilings":"بی او کیو اور حدیں","Approved rates":"منظور شدہ ریٹس","Project schedule":"پروجیکٹ شیڈول","Past vendor bills":"پرانے وینڈر بل","New contractor bill":"نیا ٹھیکیدار بل","Create wage payment request":"اجرت کی ادائیگی کی درخواست بنائیں","Rate / day":"ریٹ / دن","OT hrs":"اوور ٹائم گھنٹے","Cement":"سیمنٹ","Steel":"سریا","Sand":"ریت","Bricks":"اینٹیں","Crush":"بجری","Tiles":"ٹائلیں","Soil":"مٹی",
@@ -4399,6 +4399,8 @@ async function regSubmit(){const kind=S.ui.regKind,x={};REG_F[kind].forEach(([k]
 
 /* ---------- Admin / CEO: registrations waiting ---------- */
 PAGES.push(['regs','Registrations',['CEO']]);
+// Admin / CEO decide registrations; Site Admin too while allowed in Settings (Limits & Rules)
+function regCan(){const r=role();return r==='CEO'||r==='ADM'||(r==='JCO'&&(S.set.saUsers===true||S.set.saUsers==='true'))}
 const regQueue=()=>(S.regs||[]).filter(r=>r.status==='Pending');
 function regMatches(r){const x=r.data,u=regDigits(x.uid),p=regDigits(x.contact,10),em=(x.email||'').toLowerCase(),core=typeof dupCore==='function'?dupCore(x.name):[],out=[];
   S.dir.filter(d=>!d.merged).forEach(d=>{const why=[];let sc=0;
@@ -4409,13 +4411,13 @@ function regMatches(r){const x=r.data,u=regDigits(x.uid),p=regDigits(x.contact,1
       if(same){why.push('Same name');sc=Math.max(sc,.85)}else if(sub){why.push('Name inside the other');sc=Math.max(sc,.7)}else if(sim>=.82){why.push('Similar name');sc=Math.max(sc,.6)}}}
     if(why.length)out.push({d,why,sc:sc+(isK(d,r.kind)?.05:0)})});
   return out.sort((a,b)=>b.sc-a.sc).slice(0,8)}
-function pRegs(){if(role()!=='CEO')return'';const q=regQueue(),done=(S.regs||[]).filter(r=>r.status!=='Pending').slice(-30).reverse();
+function pRegs(){if(!regCan())return'';const q=regQueue(),done=(S.regs||[]).filter(r=>r.status!=='Pending').slice(-30).reverse();
   return head('Registrations','People who registered from the sign-in page. Link each one to their existing Directory record, or create a new one, then approve the login.',`<button class="btn" onclick="regStart()" title="The same form people see under Register on the sign-in page">See the registration form</button>`)+
   (q.length?q.map(regCard).join(''):'<section class="panel"><div class="empty">No registrations waiting.</div></section>')+
   `<section class="panel"><header><h3>Decided</h3></header><div class="tw"><table><tbody>${done.map(r=>`<tr><td>${fmtTs(r.ts)}</td><td>${esc(r.kind)}</td><td>${esc(r.data.name)}</td><td>${pill(r.status)}</td><td>${r.dir?esc(r.dir+' · '+who(r.dir).name):''}${r.why?' · '+esc(r.why):''}</td></tr>`).join('')||'<tr><td class="empty">None yet.</td></tr>'}</tbody></table></div></section>`}
 window.p_regs=pRegs;
 function regCard(r){const x=r.data,m=regMatches(r),sel=S.ui['rgL_'+r.id]??(m.length&&m[0].sc>=.85?m[0].d.id:'NEW');
-  const roleOpts=r.kind==='Vendor'?[['VN','Vendor (portal)']]:r.kind==='Contractor'?[['CT','Contractor (portal)']]:Object.entries(ROLE).filter(([k])=>!['CEO','ADM','VN','CT'].includes(k));
+  const roleOpts=r.kind==='Vendor'?[['VN','Vendor (portal)']]:r.kind==='Contractor'?[['CT','Contractor (portal)']]:Object.entries(ROLE).filter(([k])=>!['CEO','ADM','VN','CT'].includes(k)&&(role()==='CEO'||k!=='PD'));
   return`<section class="panel"><header><h3>${esc(r.kind)} · ${esc(x.name)}</h3><span class="muted">${fmtTs(r.ts)} · ${esc(x.email||'')}</span></header>
   <div class="grid g2"><div><div class="tw"><table><tbody>${REG_F[r.kind].filter(([k])=>x[k]).map(([k,l])=>`<tr><td class="muted">${esc(l)}</td><td>${esc(k==='biz'?bizById(x[k]).name:x[k])}</td></tr>`).join('')}</tbody></table></div></div>
   <div><div class="lbl">Is this person already in the Directory?</div><div class="list" style="gap:6px">
@@ -4427,7 +4429,7 @@ function regCard(r){const x=r.data,m=regMatches(r),sel=S.ui['rgL_'+r.id]??(m.len
    <div class="row"><button class="btn pri" onclick="regApprove('${r.id}')">Approve and give login</button><button class="btn bad" onclick="regReject('${r.id}')">Reject</button></div></div></div></section>`}
 function regCode(n){const w=String(n||'').toUpperCase().replace(/[^A-Z ]/g,'').split(/\s+/).filter(Boolean);let c=(w.length>1?w.map(x=>x[0]).join(''):(w[0]||'NEW')).slice(0,4);if(c.length<2)c=(w[0]||'NEW').slice(0,3);
   const used=new Set((S.users||[]).map(u=>u.code).concat(window.LIVE&&LIVE.profiles?LIVE.profiles.map(p=>p.code):[]));let k=c,i=2;while(used.has(k)&&i<99)k=c.slice(0,3)+i++;return k}
-async function regApprove(id){if(role()!=='CEO')return;const r=S.regs.find(x=>x.id===id),x=r.data;const link=S.ui['rgL_'+id]??((regMatches(r)[0]||{}).sc>=.85?regMatches(r)[0].d.id:'NEW');
+async function regApprove(id){if(!regCan())return;const r=S.regs.find(x=>x.id===id),x=r.data;const link=S.ui['rgL_'+id]??((regMatches(r)[0]||{}).sc>=.85?regMatches(r)[0].d.id:'NEW');
   const rl=document.getElementById('rgR-'+id).value,code=document.getElementById('rgC-'+id).value.trim().toUpperCase();const pe=document.getElementById('rgP-'+id);const projects=pe&&pe.selectedOptions?[...pe.selectedOptions].map(o=>o.value):[];
   if(!/^[A-Z0-9]{2,5}$/.test(code)){toast('The short code must be 2–5 letters or numbers.','bad');return}
   let d;const fill={contact:x.contact,uid:x.uid,idType:regDigits(x.uid).length===13?'CNIC':'NTN',email:x.email,address:x.address,city:x.city,father:x.father,dob:x.dob,blood:x.blood,emergency:x.emergency,bank:x.bank,iban:x.iban,accTitle:x.accTitle,trade:x.trade||x.supplies,strn:x.strn,person:x.person,pec:x.pec,biz:x.biz,joined:x.joined};
@@ -4439,10 +4441,10 @@ async function regApprove(id){if(role()!=='CEO')return;const r=S.regs.find(x=>x.
     else{S.users=S.users||[];S.users.push({id:'U'+String(S.users.length+1).padStart(2,'0'),name:x.name,code,roles:[rl],projects,emp:r.kind==='Employee'?d.id:undefined,vendor:r.kind==='Vendor'?d.id:undefined,contractor:r.kind==='Contractor'?d.id:undefined})}
     r.status='Approved';r.dir=d.id;r.by=actorName();r.decided=Date.now();S.audit.unshift({id:nid('AU'),ts:Date.now(),t:`${actorName()} approved the registration of ${x.name} (${r.kind}) as ${d.id}`});render();toast(`${x.name} approved. Their login works now.`)}
   catch(e){toast(e.message||'Could not approve.','bad')}}
-async function regReject(id){if(role()!=='CEO')return;const r=S.regs.find(x=>x.id===id);const why=prompt('Reason (shown in the record)','');if(why===null)return;
+async function regReject(id){if(!regCan())return;const r=S.regs.find(x=>x.id===id);const why=prompt('Reason (shown in the record)','');if(why===null)return;
   try{if(window.LIVE&&LIVE.regReject)await LIVE.regReject(r);r.status='Rejected';r.why=why;r.by=actorName();r.decided=Date.now();render();toast('Rejected.')}catch(e){toast(e.message||'Could not reject.','bad')}}
 // badge on the rail for Admin / CEO
-(function(){const r0=render;render=function(){const out=r0.apply(this,arguments);try{const n=regQueue().length;if(n&&role()==='CEO'){const b=[...document.querySelectorAll('#rail button')].find(x=>x.getAttribute('onclick')==="go('regs')");if(b&&!b.querySelector('.badge'))b.insertAdjacentHTML('beforeend',`<span class="badge">${n}</span>`)}}catch(e){}return out}})();
+(function(){const r0=render;render=function(){const out=r0.apply(this,arguments);try{const n=regQueue().length;if(n&&regCan()){const b=[...document.querySelectorAll('#rail button')].find(x=>x.getAttribute('onclick')==="go('regs')");if(b&&!b.querySelector('.badge'))b.insertAdjacentHTML('beforeend',`<span class="badge">${n}</span>`)}}catch(e){}return out}})();
 
 
 /* ============ V15 · Screens by role: what each person uses most comes first, a "waiting for you" strip, and a user guide ============ */
@@ -5427,10 +5429,9 @@ window.p_groups=function(){const ce=role()==='CEO',f=S.ui.cgF||'all',q=(S.ui.cgQ
   const items=list.map(c=>{const l=c.last;return`<button class="wa-it ${c.id===id?'on':''}" onclick="cgOpen('${c.id}')">${cgAv(c.name,c.kind)}<span class="wa-mid"><span class="wa-row"><span class="wa-nm">${esc(c.name)}${c.g&&c.g.active===false?' · closed':''}</span><span class="wa-tm ${c.unread?'new':''}">${l?cgWhen(l.ts):''}</span></span>
     <span class="wa-row"><span class="wa-pv">${l?((typeof cgMine==='function'?cgMine(l,cgMe()):l.from===cgMe())&&l.kind!=='sys'&&!(l.meta&&l.meta.imported)?'<span class="wa-tick">✓</span> ':'')+esc((c.kind!=='dm'&&l.kind!=='sys'&&!(typeof cgMine==='function'?cgMine(l,cgMe()):l.from===cgMe())?(l.fromName||'').split(' ')[0]+': ':'')+cgPreview(l)):esc(c.kind==='dm'?'Say hello':'No messages yet')}</span>${muted(c)?'<span title="Muted">🔕</span>':''}${c.unread?`<span class="wa-bd">${c.unread}</span>`:''}</span></span></button>`}).join('');
   const menu=S.ui.cgMenu?`<div class="wa-menu" role="menu">${ce?`<button onclick="S.ui.cgMenu=0;cgEdit()">👥 New group</button>`:''}${['VN','CT'].includes(role())?'':`<button onclick="S.ui.cgMenu=0;cgNewChat()">💬 New chat</button>`}
-    <label><input type="checkbox" ${cgHomeOn()?'checked':''} onchange="try{localStorage.setItem('cgHome',this.checked?'1':'0')}catch(e){};toast(this.checked?'MYSCON will open on Chats.':'MYSCON will open on the main menu.')"> Open MYSCON on Chats</label>
     ${cgPushLive()&&LIVE.push.state()==='granted'?`<button onclick="S.ui.cgMenu=0;cgPushTest()">🔔 Send a test notification</button>`:''}
     ${['VN','CT'].includes(role())?'':`<button onclick="S.ui.cgMenu=0;go('chat')">🗂️ Older project chats</button>`}<button onclick="S.ui.cgMenu=0;cgToMenu()">☰ MYSCON menu</button>${typeof window.appRefresh==='function'?`<button onclick="S.ui.cgMenu=0;appRefresh()">⟳ Refresh: latest version and data</button>`:''}${typeof window.signOut==='function'&&window.LIVE&&LIVE.uid?`<button onclick="S.ui.cgMenu=0;signOut()">🚪 Sign out</button>`:''}</div>`:'';
-  const side=`<aside class="wa-list"><div class="wa-top"><button class="wa-erp" onclick="cgToMenu()" title="Open MYSCON ERP"><img src="icons/icon-192.png" alt="" onerror="this.remove()">ERP</button><b>${S.ui.cgTab==='updates'?'Updates':'MYSapp'}</b><button class="wa-ib" onclick="S.ui.cgMenu=!S.ui.cgMenu;render()" aria-label="More">⋮</button></div>${menu}
+  const side=`<aside class="wa-list"><div class="wa-top">${typeof modeSwitchHTML==='function'?modeSwitchHTML():''}<b>${S.ui.cgTab==='updates'?'Updates':'MYSapp'}</b><button class="wa-ib" onclick="S.ui.cgMenu=!S.ui.cgMenu;render()" aria-label="More">⋮</button></div>${menu}
    ${cgPushNote()}${S.ui.cgTab==='updates'?cgUpdates():`<input class="wa-search" placeholder="Search" aria-label="Search chats" value="${esc(S.ui.cgQ||'')}" oninput="S.ui.cgQ=this.value;render();const i=document.querySelector('.wa-search');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
    <div class="wa-filt">${[['all','All'],['unread','Unread'],['groups','Groups']].map(([k,l])=>`<button class="${f===k?'on':''}" onclick="setUi('cgF','${k}')">${l}</button>`).join('')}</div>
    <div class="wa-items">${items||`<div class="wa-empty">${all.length?'Nothing here.':ce?'No chats yet. Press + to start a chat or make a group.':'No chats yet. Press + to message a colleague. Admin / CEO adds you to groups.'}</div>`}</div>
@@ -5573,7 +5574,7 @@ let cgSw=null;(document.addEventListener||function(){}).call(document,'touchstar
 
 /* ---- MYSapp first: top of the menu, a button at the top of every ERP screen, and back to Chats each time the app is opened ---- */
 (function(){const i=PAGES.findIndex(p=>p[0]==='groups');if(i>0)PAGES.unshift(PAGES.splice(i,1)[0]);if(typeof ROLE_ORDER==='object')Object.values(ROLE_ORDER).forEach(a=>{if(!Array.isArray(a))return;const j=a.indexOf('groups');if(j>=0)a.splice(j,1);a.unshift('groups')})})();
-function cgHomeWanted(){let v=null;try{v=localStorage.getItem('cgHome')}catch(e){}return window.MYSAPP||v==='1'||(v===null&&role()!=='CEO')}
+function cgHomeWanted(){return true}   // everyone opens on Chats
 cgHomeOn=function(){return cgHomeWanted()};
 function cgCanChat(){return PAGES.some(p=>p[0]==='groups'&&p[2].includes(role()))}
 // The MYSCON logo at the top left switches between the ERP and Chats (the unread count shows on the logo)
@@ -5595,7 +5596,7 @@ let cgHidAt=0;(document.addEventListener||function(){}).call(document,'visibilit
   if(window.__cgPick&&Date.now()-window.__cgPick<15*60000){window.__cgPick=0;return}         // back from the camera / file picker: the photo is on its way
   if((typeof cgCamStream!=='undefined'&&cgCamStream)||S.ui.cgRec)return;                    // built-in camera or a voice message in progress
   if(document.querySelector('.modal'))return;                                               // a Send box or form is half-done
-  if(S.ui.page!=='groups'&&!cgHomeWanted())return;                                          // Admin / CEO working in the ERP stays there
+  if(S.ui.page!=='groups'&&typeof erpIdleOver==='function'&&!erpIdleOver())return;              // someone working in the ERP stays there until the idle time is over
   setTimeout(()=>{if(Date.now()-(window.__cgOpenedAt||0)<3000)return;                       // a tapped notification opens its own chat
     S.ui.page='groups';S.ui.cgRoom='';S.ui.cgTab='chats';S.ui.cgMenu=0;S.ui.cgReply=null;render()},300)});
 // drafts: text typed but not sent is kept for that chat
@@ -6034,6 +6035,244 @@ function hrRecord(){const emp=myEmp();if(!emp)return;const b=leaveBalance(emp),h
    <div class="tw" style="max-height:24vh"><table><thead><tr><th>Date</th><th>Arrived</th><th>Left</th><th>At site</th></tr></thead><tbody>${att.map(a=>`<tr><td>${fmtD(a.date)}</td><td>${a.status==='Absent'?'Absent':esc(a.arrival||'')}</td><td>${esc(a.leaving||'—')}</td><td>${a.status==='Absent'?'':a.inside?'✓':'<span class="bad">outside</span>'}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Nothing yet.</td></tr>'}</tbody></table></div>
    ${pol.length?`<details style="margin-top:10px"><summary><b>Leave policy</b></summary>${pol.map(([k,v])=>`<p style="margin:6px 0"><b>${esc(k)}.</b> ${esc(v)}</p>`).join('')}</details>`:''}
    <div class="row" style="margin-top:10px"><button class="btn" onclick="hrOpen()">Back</button><button class="btn" onclick="closeModal();S.ui.tab=S.ui.tab||{};S.ui.tab.me='leave';cgToMenu();go('me')">Apply for other days (My HR)</button></div>`)}
+
+/* ============ V17.9 · Mode switch, idle return to Chats, tidy top bar, simpler menu (Finance, Procurement, Site Admin, Settings) ============ */
+
+/* ---------- 1 · the mode switch: one button, MYSCON logo + Chats | ERP slider, the same in both modes ---------- */
+function modeIsChats(){return S.ui.page==='groups'}
+function modeSwitchHTML(){if(typeof cgCanChat==='function'&&!cgCanChat())return'';const c=modeIsChats(),n=typeof cgUnreadAll==='function'?cgUnreadAll():0;
+  return`<button type="button" class="msw" onclick="modeSwitch()" aria-label="${c?'Switch to the ERP':'Switch to Chats'}" title="${c?'Switch to the ERP':'Switch to Chats'}"><i></i><span class="msw-t"><span class="${c?'on':''}">Chats${!c&&n?`<b class="badge">${n>99?'99+':n}</b>`:''}</span><span class="${c?'':'on'}">ERP</span></span></button>`}
+function modeSwitch(){if(modeIsChats())cgToMenu();else cgGoChats()}
+// the ERP opens on the first item of the menu (Dashboard where the person has it)
+cgToMenu=function(){S.ui.cgMenu=0;const it=menuItems();go(it.length?it[0].go:'dashboard')};
+
+/* ---------- 2 · back to Chats after the ERP has been idle (Admin / CEO sets the minutes in Settings → Limits & Rules) ---------- */
+window.__lastAct=Date.now();
+['pointerdown','keydown','wheel','touchstart','input'].forEach(ev=>{try{document.addEventListener(ev,()=>{window.__lastAct=Date.now()},{passive:true,capture:true})}catch(e){}});
+function erpIdleMin(){const v=S&&S.set?S.set.erpIdleMin:undefined;return v===undefined||v===''||v===null?5:+v}
+function erpIdleOver(){const m=erpIdleMin();return m>0&&Date.now()-(window.__lastAct||0)>=m*60000}
+function erpIdleCheck(){try{if(!S||!S.ui||modeIsChats()||!cgCanChat()||(window.LIVE&&!LIVE.uid))return;if(!erpIdleOver())return;
+  if(document.querySelector('.modal'))return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.value)return;   // something half-typed stays
+  cgGoChats()}catch(e){}}
+if(typeof setInterval==='function'&&typeof document!=='undefined'&&document.addEventListener)setInterval(erpIdleCheck,15000);
+
+/* ---------- 3 · the ⋮ menu in Chats closes when anything else is touched ---------- */
+if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('click',e=>{try{if(!S||!S.ui||!S.ui.cgMenu)return;const t=e.target;
+  if(t.closest&&(t.closest('.wa-menu')||t.closest('button[aria-label="More"]')))return;S.ui.cgMenu=0;setTimeout(()=>{if(document.querySelector('.wa-menu'))render()},0)}catch(x){}},true);
+
+/* ---------- 4 · the top bar: switch on the left and date/time on the right; the choices in at most two lines; the buttons below ---------- */
+(function(){if(typeof document==='undefined'||!document.head)return;const st=document.createElement('style');st.textContent=`
+.msw{display:inline-flex;align-items:center;gap:8px;height:40px;padding:4px 5px 4px 4px;border:0;border-radius:22px;background:#fff;box-shadow:0 1px 4px rgba(11,35,71,.25);cursor:pointer;font:700 13px/1 system-ui,sans-serif;color:#0b3a8f;flex:none}
+.msw i{width:32px;height:32px;border-radius:50%;background:#fff var(--logo) center/22px auto no-repeat;box-shadow:inset 0 0 0 1px #d8e3f5;flex:none}
+.msw-t{display:inline-flex;background:#e8eff9;border-radius:16px;padding:3px}
+.msw-t>span{position:relative;padding:7px 12px;border-radius:13px;color:#4a5b78;transition:background .15s,color .15s}
+.msw-t>span.on{background:#0b3a8f;color:#fff}
+.msw .badge{position:absolute;top:-9px;right:-8px}
+.top.lay{display:block!important}
+.top.lay .tb1{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap}
+.top.lay .tb1 .demo{order:3;flex-basis:100%}
+@media(max-width:480px){.top.lay .tb1 .clock{font-size:11px;max-width:40vw;white-space:normal;line-height:1.25}}
+.top.lay .tb1 .clock{margin:0;text-align:right;white-space:nowrap}
+.top.lay .tb2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin-top:8px}
+@media(min-width:900px){.top.lay .tb2{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.top.lay .tb2 .ctl{min-width:0}.top.lay .tb2 .ctl[hidden]{display:none!important}.top.lay .tb2 select{max-width:none;width:100%;min-width:0}
+.top.lay .tb3{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:8px}
+.top.lay .tb2:empty,.top.lay .tb3:empty{display:none}
+.top.lay .brand.hasw{display:none}
+#camBtn{display:none!important}
+@media(min-width:761px){.wa-top .msw{display:none}}
+.modtabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:6px;background:var(--surface,#fff);border:1px solid var(--line,#dde4ee);border-radius:10px}
+.modtabs b{align-self:center;margin:0 6px 0 4px;font-size:13px;opacity:.75}
+.modtabs button{border:1px solid transparent;background:transparent;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.modtabs button.on{background:#0b3a8f;color:#fff}
+.modtabs button .badge{margin-left:6px}`;document.head.appendChild(st)})();
+const TB3_ORDER=[/help/i,/اردو|english|urdu|lang/i,/password/i,/refresh/i,/sign out/i];
+function topLayout(){const t=document.querySelector('.top');if(!t)return;
+  let r1=t.querySelector(':scope>.tb1'),r2=t.querySelector(':scope>.tb2'),r3=t.querySelector(':scope>.tb3');
+  if(!r1){t.classList.add('lay');r1=document.createElement('div');r1.className='tb1';r2=document.createElement('div');r2.className='tb2';r3=document.createElement('div');r3.className='tb3';t.prepend(r3);t.prepend(r2);t.prepend(r1)}
+  const br=t.querySelector('.brand'),clk=t.querySelector('#clock'),demo=t.querySelector('.demo');
+  if(clk&&!clk.textContent.trim())clk.textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'})+' · '+nowHM();
+  let sw=r1.querySelector('.msw');const html=modeSwitchHTML();
+  if(html){if(!sw){r1.insertAdjacentHTML('afterbegin','<span class="mswh"></span>')}r1.querySelector('.mswh').innerHTML=html;if(br){br.classList.add('hasw');if(br.parentNode!==r1)r1.appendChild(br)}}
+  else if(br&&br.parentNode!==r1)r1.prepend(br);
+  if(demo&&demo.parentNode!==r1)r1.insertBefore(demo,clk&&clk.parentNode===r1?clk:null);
+  if(clk&&clk.parentNode!==r1)r1.appendChild(clk);else if(clk)r1.appendChild(clk);
+  [...t.querySelectorAll(':scope .ctl')].forEach(c=>{if(c.parentNode!==r2)r2.appendChild(c)});
+  const btns=[...t.querySelectorAll('button')].filter(b=>!b.closest('.tb1')&&b.id!=='camBtn');
+  btns.sort((a,b)=>{const i=x=>{const k=TB3_ORDER.findIndex(re=>re.test(x.textContent||''));return k<0?TB3_ORDER.length:k};return i(a)-i(b)}).forEach(b=>r3.appendChild(b));
+  const cam=t.querySelector('#camBtn');if(cam)cam.remove()}
+
+/* ---------- 5 · the menu: fewer, clearer modules ---------- */
+// A module groups pages that used to be separate menu items; its tabs appear at the top of each page in it.
+const MODS=[
+  {id:'finance',label:'Finance',kids:[['finance','Books'],['bills','Bills inbox'],['accounts','Accounts'],['ledgers','Ledgers'],['reports','Reports'],['booking','Book expenses']]},
+  {id:'purchase',label:'Procurement',kids:[['purchase','Requests & orders'],['docs:po','Purchase orders (PDF)'],['docs:lp','Local purchases (PDF)']]},
+  {id:'qs',label:'QS & Planning',kids:[['qs','QS & Planning'],['docs:cb','Sub-contractor bills (PDF)']]},
+  {id:'jco',label:'Site Admin',kids:[['jco','Site checks'],['wages','Wages']]},
+  {id:'setup',label:'Settings',kids:[['users','Users & Roles'],['regs','Registrations'],['settings','Limits & Rules'],['excel','Excel upload & backup'],['subproj','Main & sub projects']]}];
+const kidPage=k=>k.split(':')[0],kidTab=k=>k.split(':')[1]||null;
+function modOf(page,tabv){const ctx=S.ui.modCtx;let hit=null;
+  MODS.forEach(m=>m.kids.forEach(([k])=>{if(kidPage(k)!==page)return;if(kidTab(k)&&tabv&&kidTab(k)!==tabv)return;if(!hit||m.id===ctx)hit={m,k}}));return hit}
+// the pages this person may open (the same rules the menu always used)
+function allowedPages(){const r=role();return PAGES.filter(p=>p[2].includes(r)&&!(p[0]==='agents'&&r==='AC'&&!S.set.agentAC)&&!(p[0]==='ledgers'&&typeof canLedgers==='function'&&!canLedgers())&&!(p[0]==='reports'&&typeof canReports==='function'&&!canReports())&&!(p[0]==='finance'&&typeof canFin==='function'&&!canFin())&&!(p[0]==='biz'&&typeof canBiz==='function'&&!canBiz())).map(p=>p[0])}
+function menuItems(){const ok=new Set(allowedPages()),r=role(),order=(typeof ROLE_ORDER==='object'&&ROLE_ORDER[r])||[],ids=[...ok];
+  ids.sort((a,b)=>{const ia=order.indexOf(a),ib=order.indexOf(b);return(ia<0?999:ia)-(ib<0?999:ib)});
+  const out=[],done=new Set();
+  const pushMod=m=>{if(done.has(m.id))return;const kids=m.kids.filter(([k])=>ok.has(kidPage(k))&&!(kidTab(k)&&kidPage(k)==='docs'&&!ok.has('docs')));if(!kids.length)return;done.add(m.id);
+    const one=kids.length===1?(kidTab(kids[0][0])?kids[0][1]:(PAGES.find(x=>x[0]===kidPage(kids[0][0]))||[])[1]||kids[0][1]):null;   // only one part: show that part's own name
+    out.push({id:m.id,label:one||m.label,go:kids[0][0],mod:m,kids})};
+  ids.forEach(p=>{if(p==='groups')return;const m=MODS.find(x=>x.kids.some(([k])=>kidPage(k)===p));if(m){pushMod(m);return}const pg=PAGES.find(x=>x[0]===p);out.push({id:p,label:pg[1],go:p})});
+  const di=out.findIndex(x=>x.id==='dashboard');if(di>0)out.unshift(out.splice(di,1)[0]);   // Dashboard first
+  return out}
+function goKid(k,modId){S.ui.modCtx=modId||null;const p=kidPage(k),t=kidTab(k);if(t){S.ui.tab=S.ui.tab||{};S.ui.tab[p]=t}go(p)}
+function railBadge(id){try{const r=role();return id==='approvals'?pendCount(r)+verQueue().length:id==='chat'?chatUnread():id==='tasks'?(S.todos||[]).filter(x=>taskMine(x)&&['Open','Returned'].includes(x.status)).length:0}catch(e){return 0}}
+(function(){const r0=render;window.render=render=function(){
+  // a page that is no longer in the menu on its own opens inside its module
+  const out=r0.apply(this,arguments);try{
+    if(typeof ROLE==='object')ROLE.JCO='Site Admin';
+    const rail=document.getElementById('rail'),items=menuItems(),cur=S.ui.page,curTab=(S.ui.tab||{})[cur],hit=modOf(cur,curTab);
+    if(rail)rail.innerHTML=items.map(it=>{const on=it.mod?(hit&&hit.m.id===it.mod.id):cur===it.id;const n=it.mod?it.kids.reduce((s,[k])=>s+railBadge(kidPage(k)),0):railBadge(it.id);
+      return`<button class="${on?'on':''}" onclick="${it.mod?`goKid('${it.go}','${it.mod.id}')`:`go('${it.go}')`}">${esc(it.label)}${n?`<span class="badge">${n}</span>`:''}</button>`}).join('');
+    const main=document.getElementById('main');
+    if(main&&hit&&cur!=='groups'){const it=items.find(x=>x.mod&&x.mod.id===hit.m.id);if(it&&it.kids.length>1){
+      main.insertAdjacentHTML('afterbegin',`<nav class="modtabs" aria-label="${esc(it.label)}"><b>${esc(it.label)}</b>${it.kids.map(([k,l])=>{const on=kidPage(k)===cur&&(!kidTab(k)||kidTab(k)===(curTab||'po'));const n=kidTab(k)?0:railBadge(kidPage(k));return`<button class="${on?'on':''}" onclick="goKid('${k}','${it.mod.id}')">${esc(l)}${n?`<span class="badge">${n}</span>`:''}</button>`}).join('')}</nav>`)}
+      // PO & Bill PDFs: show only the part that belongs to this module
+      if(cur==='docs'){const tb=main.querySelector('.modtabs ~ * .tabs, .modtabs ~ .tabs');if(tb)tb.style.display='none'}}
+    topLayout()}catch(e){console.error('menu',e)}return out}})();
+// the old names, everywhere they are shown
+(function(){try{PAGES.forEach(p=>{if(p[0]==='jco')p[1]='Site Admin';if(p[0]==='purchase')p[1]='Procurement';if(p[0]==='finance')p[1]='Finance'});if(typeof ROLE==='object')ROLE.JCO='Site Admin'}catch(e){}})();
+
+/* ---------- 6 · Settings → Limits & Rules: the idle time ---------- */
+(function(){const p0=window.p_settings||(typeof pSettings==='function'?pSettings:null);if(!p0)return;const f=function(){let h=p0.apply(this,arguments);const ce=role()==='CEO';
+  const box=`<section class="panel"><header><h3>Chats and ERP</h3></header><div class="form"><div class="f"><label for="erpIdle">Go back to Chats after the ERP is idle for (minutes)</label><input id="erpIdle" type="number" min="0" max="240" value="${erpIdleMin()}" ${ce?'':'disabled'} onchange="erpIdleSet(this.value)"><small class="muted">Everyone opens MYSCON on Chats. 0 = never go back by itself.</small></div></div></section>`;
+  const i=h.indexOf('<section');return i>=0?h.slice(0,i)+box+h.slice(i):h+box};window.p_settings=f;try{pSettings=f}catch(e){}})();
+function erpIdleSet(v){if(role()!=='CEO')return;const n=Math.max(0,Math.min(240,Math.round(+v||0)));S.set.erpIdleMin=n;S.audit.unshift({id:nid('AU'),ts:Date.now(),t:`${actorName()} set the ERP idle time to ${n} minutes`});render();toast(n?`MYSCON goes back to Chats after ${n} idle minutes in the ERP.`:'MYSCON stays in the ERP until switched.')}
+
+/* ============ V18.0 · Dashboard: the CEO / Admin and PD summary of every important report, project by project ============ */
+// CEO / Admin: all active projects (closed ones on request). PD: only the projects allocated in Users & Roles.
+// Other roles keep their dashboard, without the ageing details and the "purchases and site status" table.
+function dshScope(){const r=role(),ce=['CEO','ADM'].includes(r),mp=myProjects();return S.projects.filter(p=>mp.includes(p.id)&&(!ce||p.active!==false||S.ui.dshInact)).map(p=>p.id)}
+function dshShort(id){const p=proj(id);return p?String(p.name).replace(/^(Construction|Establishment|Renovation) of /i,'').replace(/ at ARY Laguna Gujranwala$/i,'').slice(0,46):id}
+const dshVal=(m,q)=>(lastRate(m)||0)*q;
+// expenses by type, till date and today, from the same cost report as Finance → Reports
+function dshCosts(ps,from,to){const keep={rptF:S.ui.rptF,rptT:S.ui.rptT,rptP:S.ui.rptP};S.ui.rptF=from;S.ui.rptT=to;S.ui.rptP='ALL';let d={};try{d=rptData()}catch(e){d={}}Object.assign(S.ui,keep);
+  const inR=x=>(!from||x>=from)&&(!to||x<=to),meal=/meal|mess|food|entertain|refresh|tea|guest/i;
+  const out={};ps.forEach(p=>{const c=(d[p]||{}).cost||{};const tot=RPT_CATS.reduce((s,k)=>s+(+c[k]||0),0);
+    const meals=(S.spends||[]).filter(s=>s.project===p&&['Accepted','Approved','Verified','Posted','Paid'].includes(s.status)&&inR(s.date)&&meal.test((s.cat||'')+' '+(s.desc||''))).reduce((s,x)=>s+(+x.amount||0),0);
+    const m=+c['Materials and suppliers']||0,k=+c['Sub-contractors']||0,l=+c['Labour wages']||0,f=+c['Fuel']||0;out[p]={tot,m,k,l,f,meals,o:tot-m-k-l-f-meals}});return out}
+// payables: totals by age and the five payees waiting longest
+function dshPayables(ps){const set=new Set(ps),out={b0:0,b30:0,b60:0,b90:0,total:0},late=[];
+  S.dir.filter(d=>isK(d,'Vendor')||isK(d,'Contractor')).forEach(d=>{const bills=S.bills.filter(b=>b.payee===d.id&&b.amount>0&&(!b.project||set.has(b.project)));if(!bills.length)return;
+    const a=ageing(d.id);if(!(a.total>0))return;['b0','b30','b60','b90','total'].forEach(k=>out[k]+=a[k]||0);
+    let paid=S.payments.filter(p=>p.payee===d.id).reduce((s,p)=>s+p.amount,0)-S.bills.filter(b=>b.payee===d.id&&b.amount<0).reduce((s,b)=>s-b.amount,0),oldest=null;
+    S.bills.filter(b=>b.payee===d.id&&b.amount>0).sort((x,y)=>x.date<y.date?-1:1).forEach(b=>{const use=Math.min(paid,b.amount);paid-=use;if(b.amount-use>0&&!oldest)oldest=b.date});
+    if(oldest)late.push({d,days:daysBetween(oldest,TODAY),amt:a.total,since:oldest})});
+  return{out,top:late.sort((x,y)=>y.days-x.days||y.amt-x.amt).slice(0,5)}}
+// today's change in progress: measured against the first look of the day on this device
+function dshProgToday(p,now){try{const k='myscon-prog-'+TODAY;const o=JSON.parse(localStorage.getItem(k)||'{}');if(o[p]==null){o[p]=now;localStorage.setItem(k,JSON.stringify(o))}return now-o[p]}catch(e){return 0}}
+function dshTable(head,rows,total){return`<div class="tw"><table class="dsh"><thead><tr>${head.map((h,i)=>`<th${i?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${head.length}" class="empty">Nothing yet.</td></tr>`}</tbody>${total?`<tfoot><tr>${total.map((t,i)=>`<td${i?' class="n"':''}><b>${t}</b></td>`).join('')}</tr></tfoot>`:''}</table></div>`}
+const dshSum=(ps,f)=>ps.reduce((s,p)=>s+(+f(p)||0),0);
+
+function dashMain(){const r=role(),ce=['CEO','ADM'].includes(r),ps=dshScope(),set=new Set(ps),month=TODAY.slice(0,7),n=num;
+  const nm=p=>`<td>${esc(dshShort(p))}</td>`;
+  // ---------- Finance ----------
+  const all=dshCosts(ps,'',''),day=dshCosts(ps,TODAY,TODAY);
+  const exp=dshTable(['Project','Till date','Today','Materials','Contractors','Labour','Fuel','Meals & ent.','Others'],ps.map(p=>{const a=all[p],t=day[p];return`<tr>${nm(p)}<td class="n">${n(a.tot)}</td><td class="n">${n(t.tot)}</td><td class="n">${n(a.m)}</td><td class="n">${n(a.k)}</td><td class="n">${n(a.l)}</td><td class="n">${n(a.f)}</td><td class="n">${n(a.meals)}</td><td class="n">${n(a.o)}</td></tr>`}),
+    ['Total',...['tot'].map(k=>n(dshSum(ps,p=>all[p][k]))),n(dshSum(ps,p=>day[p].tot)),...['m','k','l','f','meals','o'].map(k=>n(dshSum(ps,p=>all[p][k])))]);
+  const ipc=x=>+(x.certGross||x.subGross||0),ipcD=x=>x.certDate||x.subDate||'';const ip=(S.ipcs||[]).filter(x=>set.has(x.project)&&x.status!=='Rejected');
+  const work=dshTable(['Project','Work done till date','Today'],ps.map(p=>`<tr>${nm(p)}<td class="n">${n(ip.filter(x=>x.project===p).reduce((s,x)=>s+ipc(x),0))}</td><td class="n">${n(ip.filter(x=>x.project===p&&ipcD(x)===TODAY).reduce((s,x)=>s+ipc(x),0))}</td></tr>`),['Total',n(ip.reduce((s,x)=>s+ipc(x),0)),n(ip.filter(x=>ipcD(x)===TODAY).reduce((s,x)=>s+ipc(x),0))]);
+  const pay=dshPayables(ps);
+  const payH=`<div class="kpis dshk">${[['Up to 30 days','b0'],['31–60 days','b30'],['61–90 days','b60'],['Over 90 days','b90'],['Total payable','total']].map(([l,k])=>`<div class="kpi"><span class="lbl">${l}</span><b>${rs(pay.out[k])}</b></div>`).join('')}</div>
+    <div class="lbl" style="margin:8px 0 4px">Five payables waiting longest</div>${dshTable(['Vendor / contractor','Unpaid since','Days','Amount'],pay.top.map(x=>`<tr><td>${esc(x.d.name)}</td><td class="n">${fmtD(x.since)}</td><td class="n">${x.days}</td><td class="n">${n(x.amt)}</td></tr>`))}`;
+  const banks=ce?(S.banks||[]):[];const bankH=banks.length?dshTable(['Bank account','Balance'],banks.map(b=>`<tr><td>${esc(b.name||b.bank||b.id)}${b.acct?` <span class="muted mono">${esc(String(b.acct).slice(-4))}</span>`:''}</td><td class="n">${n(bankBal(b.id))}</td></tr>`),['Total',n(banks.reduce((s,b)=>s+bankBal(b.id),0))]):'';
+  const cash=S.dir.filter(d=>isK(d,'Employee')&&!hideCeo({emp:d.id})&&(ce||!d.project||set.has(d.project))).map(d=>({d,c:(L=>L.cashBal+L.cashierTotal)(empLedgers(d.id))})).filter(x=>Math.round(x.c)!==0).sort((a,b)=>b.c-a.c);
+  const cashH=dshTable(['Employee','Project','Cash in hand'],cash.map(x=>`<tr><td>${esc(x.d.name)}</td><td class="n">${esc(x.d.project?dshShort(x.d.project):'—')}</td><td class="n">${n(x.c)}</td></tr>`),['Total','',n(cash.reduce((s,x)=>s+x.c,0))]);
+  // ---------- Site ----------
+  const progH=dshTable(['Project','Total progress','Today'],ps.map(p=>{const v=projProgress(p),d=dshProgToday(p,v);return`<tr>${nm(p)}<td class="n">${v}%</td><td class="n">${d>0?'+'+d+'%':d<0?d+'%':'0%'}</td></tr>`}));
+  const crS={Approved:'p',['In Process']:'w',Rejected:'f'},cr=(S.checkReqs||[]).filter(c=>set.has(c.project));
+  const crc=(l)=>{const o={p:0,w:0,f:0,t:l.length};l.forEach(c=>{const k=crS[c.status];if(k)o[k]++});return o};
+  const crH=dshTable(['Project','Total · passed','pending','failed','total','Today · passed','pending','failed','total'],ps.map(p=>{const a=crc(cr.filter(c=>c.project===p)),t=crc(cr.filter(c=>c.project===p&&c.date===TODAY));return`<tr>${nm(p)}${[a.p,a.w,a.f,a.t,t.p,t.w,t.f,t.t].map(v=>`<td class="n">${v}</td>`).join('')}</tr>`}),
+    (()=>{const a=crc(cr),t=crc(cr.filter(c=>c.date===TODAY));return['Total',a.p,a.w,a.f,a.t,t.p,t.w,t.f,t.t]})());
+  const lab=p=>S.dir.filter(d=>d.type==='Labour'&&d.project===p&&d.active!==false),att=p=>(S.attendance||[]).find(a=>a.project===p&&a.date===TODAY);
+  const labToday=p=>{const a=att(p);if(!a||!a.marks)return{n:0,w:0};const ids=Object.keys(a.marks).filter(k=>a.marks[k]&&a.marks[k].present);return{n:ids.length,w:ids.reduce((s,k)=>s+(+(who(k)||{}).rate||0),0)}};
+  const labH=dshTable(['Project','Daily-wage labour','Present today','Wages today'],ps.map(p=>{const t=labToday(p);return`<tr>${nm(p)}<td class="n">${lab(p).length}</td><td class="n">${t.n}</td><td class="n">${n(t.w)}</td></tr>`}),['Total',dshSum(ps,p=>lab(p).length),dshSum(ps,p=>labToday(p).n),n(dshSum(ps,p=>labToday(p).w))]);
+  const siteIn=p=>S.mats.reduce((s,m)=>s+dshVal(m.id,S.moves.filter(x=>x.project===p&&x.mat===m.id&&x.to==='site').reduce((a,x)=>a+x.qty,0)),0),siteNow=p=>S.mats.reduce((s,m)=>s+dshVal(m.id,Math.max(0,bal(p,m.id,'site'))),0);
+  const matH=dshTable(['Project','Received at site till date (Rs)','Available at site today (Rs)'],ps.map(p=>`<tr>${nm(p)}<td class="n">${n(siteIn(p))}</td><td class="n">${n(siteNow(p))}</td></tr>`),['Total',n(dshSum(ps,siteIn)),n(dshSum(ps,siteNow))]);
+  // ---------- QS & Planning ----------
+  const over=S.boq.filter(b=>set.has(b.project)&&(b.status==='Approved'||b.qty>0)).map(b=>{const u=b.kind==='Material'?ordered(b.project,b.item):workUsed(b.id);return{b,u}}).filter(x=>x.b.qty&&x.u>x.b.qty).sort((a,b)=>b.u/b.b.qty-a.u/a.b.qty);
+  const overH=dshTable(['Project · item','Approved qty','Used','Over by'],over.slice(0,15).map(x=>`<tr><td>${esc(dshShort(x.b.project))} · ${esc(typeof bqItemName==='function'?bqItemName(x.b):x.b.item)}</td><td class="n">${n(x.b.qty)}</td><td class="n">${n(x.u)}</td><td class="n bad">${Math.round((x.u/x.b.qty-1)*100)}%</td></tr>`))+(over.length>15?`<div class="muted">${over.length-15} more in QS & Planning → BOQ & ceilings.</div>`:'');
+  const cbs=(S.cbills||[]).filter(b=>set.has(b.project)&&b.status==='Approved');const cbPaid=b=>{const bl=S.bills.find(x=>x.ref===b.id&&x.kind==='cbill');return bl?Math.min(bl.amount,billPaid(bl.id)):0};
+  const cbH=dshTable(['Project','Total bills','Paid','Unpaid','Today’s bills','Today paid / unpaid'],ps.map(p=>{const l=cbs.filter(b=>b.project===p),t=l.filter(b=>b.date===TODAY);const g=l.reduce((s,b)=>s+(+b.net||+b.gross||0),0),pd=l.reduce((s,b)=>s+cbPaid(b),0),tg=t.reduce((s,b)=>s+(+b.net||+b.gross||0),0),tp=t.reduce((s,b)=>s+cbPaid(b),0);
+    return`<tr>${nm(p)}<td class="n">${n(g)}</td><td class="n">${n(pd)}</td><td class="n">${n(g-pd)}</td><td class="n">${t.length?n(tg):'—'}</td><td class="n">${t.length?n(tp)+' / '+n(tg-tp):'—'}</td></tr>`}),
+    (()=>{const g=cbs.reduce((s,b)=>s+(+b.net||+b.gross||0),0),pd=cbs.reduce((s,b)=>s+cbPaid(b),0),t=cbs.filter(b=>b.date===TODAY),tg=t.reduce((s,b)=>s+(+b.net||+b.gross||0),0);return['Total',n(g),n(pd),n(g-pd),t.length?n(tg):'—','']})());
+  // ---------- Procurement ----------
+  const placed=o=>o.kind==='credit'&&!['Pending PD','Pending CEO','Rejected','Cancelled'].includes(o.status),cashOk=o=>o.kind==='cash'&&!['Rejected','Cancelled'].includes(o.status);
+  const cm=p=>S.pos.filter(o=>placed(o)&&o.project===p&&o.date.startsWith(month)).reduce((s,o)=>s+amt(o),0),km=p=>S.pos.filter(o=>cashOk(o)&&o.project===p&&o.date.startsWith(month)).reduce((s,o)=>s+amt(o),0);
+  const procH=dshTable(['Project','Credit purchases · this month','Cash purchases · this month'],ps.map(p=>`<tr>${nm(p)}<td class="n">${n(cm(p))}</td><td class="n">${n(km(p))}</td></tr>`),['Total',n(dshSum(ps,cm)),n(dshSum(ps,km))]);
+  // ---------- Store ----------
+  const inv=p=>S.mats.reduce((s,m)=>s+dshVal(m.id,Math.max(0,bal(p,m.id,'store'))+Math.max(0,bal(p,m.id,'site'))),0),buy=p=>S.moves.filter(x=>x.project===p&&x.from==='vendor'&&x.date===TODAY).reduce((s,x)=>s+dshVal(x.mat,x.qty),0);
+  const stH=dshTable(['Site','Total inventory (Rs)','Purchased today (Rs)','At site (Rs)'],ps.map(p=>`<tr>${nm(p)}<td class="n">${n(inv(p))}</td><td class="n">${n(buy(p))}</td><td class="n">${n(siteNow(p))}</td></tr>`),['Total',n(dshSum(ps,inv)),n(dshSum(ps,buy)),n(dshSum(ps,siteNow))]);
+  const asOn=p=>(S.assets||[]).filter(a=>a.project===p&&(a.holderEmp||(a.holder&&a.holder!=='Store'))).length,asTot=p=>(S.assets||[]).filter(a=>a.project===p).length,
+    asToday=p=>(S.vouchers||[]).filter(v=>v.date===TODAY&&v.status!=='Rejected'&&((S.assets||[]).find(a=>a.id===v.asset)||{}).project===p).length,
+    atSite=p=>(S.tools||[]).filter(t=>t.project===p&&t.holder==='site').length+asOn(p);
+  const asH=dshTable(['Site','Assets (total)','On charge of staff','Issued today','Assets & tools at site'],ps.map(p=>`<tr>${nm(p)}<td class="n">${asTot(p)}</td><td class="n">${asOn(p)}</td><td class="n">${asToday(p)}</td><td class="n">${atSite(p)}</td></tr>`),['Total',dshSum(ps,asTot),dshSum(ps,asOn),dshSum(ps,asToday),dshSum(ps,atSite)]);
+
+  const grp=(t,parts)=>`<section class="panel dshg"><header><h3>${t}</h3></header>${parts.filter(x=>x[1]).map(([h,b])=>`<h4>${h}</h4>${b}`).join('')}</section>`;
+  return head('Dashboard',`${ce?'All active projects':'Your projects'}: ${ps.length}. Figures in rupees. Each table ends with the total.`)+
+   (ce?`<div class="row" style="margin:-4px 0 10px"><label><input type="checkbox" ${S.ui.dshInact?'checked':''} onchange="setUi('dshInact',this.checked)"> Include closed projects</label></div>`:'')+
+   grp('Finance',[['Expenses (till date · today · by type till date)',exp],['Work done (client bills)',work],['Payables',payH],['Bank balance by account',bankH],['Cash in hand with staff',cashH]])+
+   grp('Site',[['Progress',progH],['Check requests',crH],['Daily-wage labour',labH],['Materials at site',matH]])+
+   grp('QS & Planning',[['Items above the approved BOQ quantity',overH],['Contractor bills',cbH]])+
+   grp('Procurement',[['Purchases this month',procH]])+
+   grp('Store',[['Inventory',stH],['Assets',asH]])}
+
+(function(){if(typeof document==='undefined'||!document.head)return;const st=document.createElement('style');st.textContent='.dshg h4{margin:14px 0 6px;font-size:14px}.dshg h4:first-of-type{margin-top:4px}table.dsh tfoot td{border-top:2px solid var(--line,#ccd);background:var(--surface-2,#f5f8fc)}.dshk{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}';document.head.appendChild(st)})();
+// cut a <section> by its title out of the old dashboard
+function dshCut(h,title){const i=h.indexOf(title);if(i<0)return h;const s=h.lastIndexOf('<section',i);if(s<0)return h;let depth=0,j=s;const re=/<section\b|<\/section>/g;re.lastIndex=s;let m;while((m=re.exec(h))){if(m[0]==='</section>'){depth--;if(depth===0){j=m.index+10;break}}else depth++}return h.slice(0,s)+h.slice(j)}
+(function(){const d0=pDash;pDash=function(){const r=role();if(['CEO','ADM','PD'].includes(r))return dashMain();let h=d0();
+  ['Vendors payable · ageing','Contractors payable · ageing','Purchases and site status by project'].forEach(t=>{h=dshCut(h,t)});
+  try{const pay=dshPayables(myProjects());const box=`<section class="panel"><header><h3>Payables · ageing summary</h3></header><div class="kpis dshk">${[['Up to 30 days','b0'],['31–60 days','b30'],['61–90 days','b60'],['Over 90 days','b90'],['Total payable','total']].map(([l,k])=>`<div class="kpi"><span class="lbl">${l}</span><b>${rs(pay.out[k])}</b></div>`).join('')}</div><div class="lbl" style="margin:8px 0 4px">Five payables waiting longest</div>${dshTable(['Vendor / contractor','Unpaid since','Days','Amount'],pay.top.map(x=>`<tr><td>${esc(x.d.name)}</td><td class="n">${fmtD(x.since)}</td><td class="n">${x.days}</td><td class="n">${num(x.amt)}</td></tr>`))}</section>`;
+    const k=h.indexOf('<section');h=k>=0?h.slice(0,k)+box+h.slice(k):h+box}catch(e){}
+  return h}})();
+
+/* ============ V18.1 · Site Admin may register logins and reset passwords to the default, when Admin / CEO allows it ============ */
+// The server (admin-users) checks everything again: never CEO / Admin / PD logins, never a chosen password, never shown.
+function saAllowed(){return S.set.saUsers===true||S.set.saUsers==='true'}
+PAGES.push(['logins','Logins',[]]);
+(function(){const m=MODS.find(x=>x.id==='setup');if(m&&!m.kids.some(k=>k[0]==='logins'))m.kids.splice(1,0,['logins','Logins']);})();
+function saSync(){const on=saAllowed(),lg=PAGES.find(x=>x[0]==='logins'),rg=PAGES.find(x=>x[0]==='regs');if(lg)lg[2]=on?['JCO']:[];if(rg){const i=rg[2].indexOf('JCO');if(on&&i<0)rg[2].push('JCO');if(!on&&i>=0)rg[2].splice(i,1)}}
+(function(){const r0=render;window.render=render=function(){try{saSync()}catch(e){}return r0.apply(this,arguments)}})();
+
+// Settings → Limits & Rules: Admin / CEO switches the authority on or off
+(function(){const p0=window.p_settings;window.p_settings=function(){let h=p0.apply(this,arguments);const ce=role()==='CEO';
+  const box=`<section class="panel"><header><h3>Site Admin and logins</h3></header><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" ${saAllowed()?'checked':''} ${ce?'':'disabled'} onchange="saSet(this.checked)"><span><b>Site Admin can register new logins and reset passwords</b><br><small class="muted">Resets always go to the default password you saved in Users & Roles. Site Admin never sees or sets any password, cannot change the default password, and cannot touch CEO / Admin / PD logins. Switch off at any time.</small></span></label></section>`;
+  const i=h.indexOf('<section');return i>=0?h.slice(0,i)+box+h.slice(i):h+box}})();
+function saSet(v){if(role()!=='CEO')return;S.set.saUsers=!!v;S.audit.unshift({id:nid('AU'),ts:Date.now(),t:`${actorName()} ${v?'allowed':'stopped'} Site Admin registering logins and resetting passwords`});render();toast(v?'Site Admin can now register logins and reset passwords to the default.':'Site Admin can no longer register logins or reset passwords.')}
+
+// the Logins page for Site Admin
+window.p_logins=function(){if(role()!=='JCO'||!saAllowed())return'<div class="note">Not available.</div>';
+  const L0=S.ui.saList;if(!L0&&window.LIVE&&LIVE.admin&&!S.ui.saLoading){S.ui.saLoading=1;LIVE.admin({action:'list'}).then(r=>{S.ui.saLoading=0;S.ui.saList=r||{users:[]};render()}).catch(()=>{S.ui.saLoading=0})}
+  const users=(L0&&L0.users)||[],q=(S.ui.saQ||'').toLowerCase(),rows=users.filter(u=>!q||(u.name+' '+(u.login_id||'')+' '+(u.code||'')).toLowerCase().includes(q)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const roleOpts=Object.entries(ROLE).filter(([k])=>!['CEO','ADM','PD','VN','CT'].includes(k)),mp=myProjects(),emps=S.dir.filter(d=>isK(d,'Employee')&&!users.some(u=>u.emp_id===d.id));
+  return head('Logins','Register logins for staff and reset forgotten passwords. A reset always gives the default password set by Admin / CEO; you never see it. CEO, Admin and PD logins are not shown.')+
+   (!window.LIVE?'<div class="note">In the live app this page talks to the server. The prototype shows the layout only.</div>':'')+
+   (L0&&L0.hasDefault===false?'<div class="note bad">Admin / CEO has not saved the default password yet, so logins cannot be made or reset. Ask Admin / CEO to save it in Users & Roles.</div>':'')+
+   `<section class="panel"><header><h3>Staff logins</h3><input placeholder="Search name or login ID" value="${esc(S.ui.saQ||'')}" onchange="setUi('saQ',this.value)" aria-label="Search" style="max-width:220px"></header>
+    ${!L0?'<div class="empty">Loading…</div>':`<div class="tw"><table><thead><tr><th>Name</th><th>Login ID</th><th>Roles</th><th>Sign-in</th><th></th></tr></thead><tbody>${rows.map(u=>`<tr><td>${esc(u.name||'')}<div class="muted mono" style="font-size:11px">${esc(u.code||'')}</div></td><td class="mono">${esc(u.login_id||'—')}</td><td>${esc((u.roles||[]).map(r=>ROLE[r]||r).join(', '))}</td><td><small>${u.last?'Last '+fmtTs(Date.parse(u.last)):'Never signed in'}</small>${u.def?' <span class="pill warn">Default password</span>':''}${u.active===false?' <span class="pill bad">Blocked</span>':''}</td><td><button class="btn sm" onclick="saReset('${u.id}')">Reset to default password</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">No staff logins.</td></tr>'}</tbody></table></div>`}</section>
+   <section class="panel"><header><h3>Register a new login</h3><span class="muted">The person signs in with the login ID and the default password, then chooses their own from "Password".</span></header><div class="form">
+    <div class="f"><label for="saEmp">Staff record</label><select id="saEmp" onchange="const d=who(this.value);if(d.name){document.getElementById('saName').value=d.name;document.getElementById('saLogin').value=typeof loginFromName==='function'?loginFromName(d.name):d.name.toLowerCase().replace(/[^a-z ]/g,'').trim().replace(/ +/g,'.')}"><option value="">— new person (makes the staff record) —</option>${emps.map(d=>`<option value="${d.id}">${esc(d.name)} · ${d.id}</option>`).join('')}</select></div>
+    <div class="f"><label for="saName">Full name</label><input id="saName"></div><div class="f"><label for="saLogin">Login ID</label><input id="saLogin" placeholder="e.g. ali.khan"></div><div class="f"><label for="saCode">Short code (2–5 letters)</label><input id="saCode" maxlength="5"></div>
+    <div class="f"><label for="saRole">Role</label><select id="saRole">${roleOpts.map(([k,v])=>`<option value="${k}" ${k==='STF'?'selected':''}>${esc(v)}</option>`).join('')}</select></div>
+    <div class="f"><span class="lbl">Projects</span><div class="row" style="gap:4px 12px">${S.projects.filter(p=>mp.includes(p.id)&&p.active!==false).map(p=>`<label class="row" style="gap:4px;font-size:13px"><input type="checkbox" name="saProj" value="${p.id}" ${p.id===P()?'checked':''}>${esc(p.name)}</label>`).join('')}</div></div>
+    <div class="f"><button class="btn pri" onclick="saCreate()">Register login</button></div></div></section>`};
+async function saReset(id){const u=((S.ui.saList||{}).users||[]).find(x=>x.id===id);if(!u)return;
+  modal(`<h3>Reset password</h3><p>${esc(u.name)}'s password will be set to the <b>default password</b> chosen by Admin / CEO. Tell them to sign in with it and then choose their own from "Password".</p><div class="row"><button class="btn pri" onclick="saResetGo('${id}')">Reset</button><button class="btn" onclick="closeModal()">Cancel</button></div>`)}
+async function saResetGo(id){closeModal();if(!window.LIVE||!LIVE.admin){toast('Works in the live app.','bad');return}const r=await LIVE.admin({action:'reset-default',id});if(r){S.ui.saList=null;render();toast('Password reset to the default password.')}}
+async function saCreate(){if(!window.LIVE||!LIVE.admin){toast('Works in the live app.','bad');return}const g=k=>document.getElementById(k).value.trim();
+  const b={action:'create',full_name:g('saName'),login_id:g('saLogin').toLowerCase(),code:g('saCode').toUpperCase(),roles:[g('saRole')],role:g('saRole'),emp_id:g('saEmp')||null,projects:[...document.querySelectorAll('input[name=saProj]:checked')].map(x=>x.value)};
+  if(!b.full_name||!/^[a-z][a-z0-9.]{2,40}$/.test(b.login_id)||!/^[A-Z0-9]{2,5}$/.test(b.code)){toast('Fill the name, a login ID (letters and dots) and a 2–5 letter code.','bad');return}
+  if(!b.emp_id){const d={id:nid('E'),type:'Employee',name:b.full_name,kinds:[],project:b.projects[0]||P(),regBy:actorName(),regDate:TODAY};S.dir.push(d);if(LIVE.flushNow)await LIVE.flushNow();b.emp_id=d.id}
+  const r=await LIVE.admin(b);if(r){S.ui.saList=null;render();toast('Login registered for '+b.full_name+'. They sign in with '+b.login_id+' and the default password.')}}
 
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){

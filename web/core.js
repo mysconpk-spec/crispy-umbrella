@@ -5792,6 +5792,160 @@ function cgFitWa(){const w=document.querySelector('.wa');if(!w||window.innerWidt
 (function(){const r0=window.render;window.render=render=function(){const out=r0.apply(this,arguments);try{cgFitWa()}catch(e){}return out}})();
 if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('resize',()=>{try{cgFitWa()}catch(e){}});
 
+/* ============ V17.7 · Main projects and sub projects ============ */
+// A main project (e.g. ARY Laguna) holds the costs common to its sub projects (8 Marla houses, 4 Marla houses).
+// Anything booked to the main project stays there until it is shared to the sub projects, by % or by amount,
+// one entry at a time or many at once. Books, ledgers and project reports all follow the share.
+// A share is kept with the Finance allocations (id "SH:<entry>"), so the same people (Admin / CEO, Accountant when allowed) set it.
+PAGES.push(['subproj','Main & sub projects',['CEO','AC','PD']]);
+const prj=id=>S.projects.find(p=>p.id===id)||null;
+function prjMain(id){const p=prj(id);return p&&p.parent&&prj(p.parent)?p.parent:id}
+function prjSubs(id){return S.projects.filter(p=>p.parent===id&&p.active!==false).map(p=>p.id)}
+function prjSubsAll(id){return S.projects.filter(p=>p.parent===id).map(p=>p.id)}
+function prjIsMain(id){const p=prj(id);return!!p&&!p.parent&&S.projects.some(x=>x.parent===id)}
+function prjShort(id){const p=prj(id);return p?p.name.replace(/^(Construction|Establishment|Renovation) of /i,'').replace(/ at ARY Laguna Gujranwala$/i,'').slice(0,40):id}
+function prjLabel(id){const p=prj(id);if(!p)return id;return p.parent?`${(prj(p.parent)||{}).name||p.parent} › ${p.name}`:p.name}
+// projects in family order: each main project followed by its sub projects
+function prjOrdered(ids){const set=new Set(ids),out=[];S.projects.filter(p=>set.has(p.id)&&!(p.parent&&set.has(p.parent))).forEach(p=>{out.push(p.id);S.projects.filter(s=>s.parent===p.id&&set.has(s.id)).forEach(s=>out.push(s.id))});return out}
+
+/* ---------- shares ---------- */
+const shareOf=k=>(S.alloc||[]).find(a=>a.id==='SH:'+k)||null;
+// what each sub project gets out of a total (the rest stays on the main project)
+function shareSplit(sh,total){if(!sh||!sh.splits)return[];const t=Math.abs(+total||0);let out;
+  if(sh.mode==='amt'){const base=Math.abs(+sh.total||t)||t;out=sh.splits.map(x=>({p:x.p,amt:Math.round((+x.v||0)*(base?t/base:1))}))}
+  else out=sh.splits.map(x=>({p:x.p,amt:Math.round(t*(+x.v||0)/100)}));
+  const sum=out.reduce((s,x)=>s+x.amt,0);if(sum>t&&out.length)out[out.length-1].amt-=sum-t;return out.filter(x=>x.amt)}
+// the usual split of a main project, used automatically when "share new entries automatically" is on
+function autoShareFor(main){const m=prj(main);if(!m||!m.autoShare||!m.split)return null;const sp=Object.entries(m.split).filter(([p,v])=>+v>0&&prj(p)&&prj(p).parent===main);return sp.length?{auto:true,main,mode:'pct',splits:sp.map(([p,v])=>({p,v:+v}))}:null}
+function shareFor(k,main){const sh=shareOf(k);if(sh)return sh.splits&&sh.splits.length?sh:null;return autoShareFor(main)}
+
+// books and ledgers: the part of an entry that sits on the main project is divided between the sub projects
+(function(){if(typeof glSplit!=='function')return;const g0=glSplit;glSplit=function(key,date,src,ref,desc,cash,parts,meta){try{
+  const mains=[...new Set((parts||[]).filter(x=>x.project&&!x.person&&prjIsMain(x.project)).map(x=>x.project))];
+  if(!/^(BT|PY|SP|AB):/.test(key))return g0.call(this,key,date,src,ref,desc,cash,parts,meta);
+  mains.forEach(main=>{const sh=shareFor(key,main);if(!sh)return;const mine=parts.filter(x=>x.project===main&&!x.person),tot=mine.reduce((s,x)=>s+(+x.amt||0),0);if(!tot||(sh.auto&&tot<0))return;
+    const sp=shareSplit(sh,tot),np=[];
+    parts.forEach(x=>{if(!(x.project===main&&!x.person)){np.push(x);return}const f=(+x.amt||0)/tot;let used=0;
+      sp.forEach(s=>{const v=Math.round(s.amt*f*Math.sign(tot));if(v){np.push(Object.assign({},x,{project:s.p,amt:v}));used+=v}});
+      const rest=(+x.amt||0)-used;if(Math.round(rest))np.push(Object.assign({},x,{amt:rest}))});
+    parts=np})}catch(e){console.error('share',e)}
+  return g0.call(this,key,date,src,ref,desc,cash,parts,meta)}})();
+
+// the entries booked to a main project (payments, bank lines booked to a head, site spends, bills paid by payers)
+function prjEntries(main){const out=[];const banked={};(S.bankTx||[]).forEach(t=>{if(t.match&&t.match.type==='payment')banked[t.match.id]=t.id});
+  (S.payments||[]).forEach(p=>{if(p.void||p.deleted||p.conf)return;if((typeof payProj==='function'?payProj(p):p.project)!==main)return;const amt=+p.amount||0;if(!amt)return;
+    const bt=p.bankTx||banked[p.id];const k=bt?'BT:'+bt:'PY:'+p.id;const al=(S.alloc||[]).find(a=>a.id===k);
+    out.push({k,kind:'Payment',id:p.id,date:p.date,amt,who:(who(p.payee)||{}).name||p.payee||'',desc:[p.mode,p.ref,p.note||p.desc||''].filter(Boolean).join(' · '),cat:typeof rptCatPay==='function'?rptCatPay(p)||'':'',fixed:!!al})});
+  (S.bankTx||[]).forEach(t=>{if(t.void||t.deleted||t.conf||!(+t.dr>0)||t.project!==main||(t.match&&t.match.type==='payment'))return;
+    out.push({k:'BT:'+t.id,kind:'Bank line',id:t.id,date:t.date,amt:+t.dr,who:t.partyName||'',desc:String(t.desc||'').slice(0,80),cat:t.booked?(RPT_CATS.includes(t.booked.head)?t.booked.head:'Other'):'',fixed:!!(S.alloc||[]).find(a=>a.id==='BT:'+t.id)})});
+  (S.spends||[]).forEach(s=>{if(s.project!==main||!['Approved','Accepted','Verified','Posted','Paid'].includes(s.status))return;out.push({k:'SP:'+s.id,kind:'Site spend',id:s.id,date:s.date,amt:+s.amount||0,who:(who(s.emp)||{}).name||'',desc:[s.cat,s.desc||s.note||''].filter(Boolean).join(' · '),cat:typeof rptCatSpend==='function'?rptCatSpend(s):''})});
+  (S.agentBills||[]).forEach(b=>{if(b.project!==main||b.toAgent)return;out.push({k:'AB:'+b.id,kind:'Paid by payer',id:b.id,date:b.date,amt:+b.amount||0,who:b.vendorName||'',desc:String(b.desc||b.item||'').slice(0,80),cat:'Paid by payers on behalf'})});
+  return out.sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
+
+// project reports: the shared part of each entry is counted on the sub projects
+(function(){if(typeof rptData!=='function')return;const r0=rptData;rptData=function(){const out=r0.apply(this,arguments);try{const inR=rptRange();
+  S.projects.filter(p=>prjIsMain(p.id)).forEach(m=>{const main=m.id;prjEntries(main).forEach(e=>{if(e.fixed||!inR(e.date)||!RPT_CATS.includes(e.cat))return;const sh=shareFor(e.k,main);if(!sh)return;
+    shareSplit(sh,e.amt).forEach(s=>{if(out[main]){out[main].cost[e.cat]-=s.amt}if(out[s.p]){out[s.p].cost[e.cat]+=s.amt;out[s.p].lines++}})})});
+  Object.values(out).forEach(o=>o.total=RPT_CATS.reduce((s,c)=>s+o.cost[c],0))}catch(e){console.error('share report',e)}return out}})();
+// reports: "ARY Laguna with its sub projects" in the project list
+(function(){if(typeof rptProjects!=='function')return;const r0=rptProjects;rptProjects=function(){const sel=S.ui.rptP||'ALL';if(String(sel).startsWith('M:')){const m=sel.slice(2),mp=myProjects();return[m,...prjSubsAll(m)].filter(p=>mp.includes(p))}return r0.apply(this,arguments)}})();
+(function(){if(typeof pReports!=='function')return;const p0=pReports;pReports=function(){let h=p0.apply(this,arguments);try{const mp=myProjects(),sel=S.ui.rptP||'ALL',mains=S.projects.filter(p=>prjIsMain(p.id)&&mp.includes(p.id));
+  if(mains.length){const opts=mains.map(m=>`<option value="M:${m.id}" ${sel==='M:'+m.id?'selected':''}>${esc(m.name)} with its sub projects</option>`).join('');h=h.replace(/(<select id="rpP"[^>]*>\s*<option value="ALL"[^<]*<\/option>)/,'$1'+opts)}}catch(e){}return h}})();
+if(typeof window!=='undefined'&&typeof pReports==='function')window.p_reports=pReports;
+
+/* ---------- the project list at the top: main projects with their sub projects under them ---------- */
+(function(){const r0=render;window.render=render=function(){const out=r0.apply(this,arguments);try{const sel=document.getElementById('projSel');if(sel&&S.projects.some(p=>p.parent)){
+  const ids=[...sel.options].map(o=>o.value),cur=sel.value,ord=prjOrdered(ids);
+  sel.innerHTML=ord.map(id=>{const p=prj(id);return`<option value="${id}" ${id===cur?'selected':''}>${p&&p.parent&&ids.includes(p.parent)?'   ↳ ':''}${esc(p?p.name:id)}${prjIsMain(id)?' (main)':''}</option>`}).join('')}}catch(e){}return out}})();
+
+/* ---------- the page ---------- */
+function pSubproj(){const r=role(),ce=r==='CEO',can=typeof canAllocate==='function'&&canAllocate(),mp=myProjects(),tab=S.ui.spTab||'share';
+  const mains=S.projects.filter(p=>prjIsMain(p.id)&&mp.includes(p.id));
+  const tabs=`<div class="tabs">${[['share','Share common costs'],['setup','Main & sub projects']].map(([k,n])=>`<button class="${tab===k?'on':''}" onclick="setUi('spTab','${k}')">${n}</button>`).join('')}</div>`;
+  const top=`<div class="pagehead"><div><div class="lbl">Accounts</div><h2>Main & sub projects</h2><p>Costs common to several projects (salaries, site office, staff accommodation…) are booked to the <b>main project</b>. Share them to the <b>sub projects</b> by % or by amount, now or later. Anything not shared stays on the main project.</p></div></div>`;
+  if(tab==='setup')return top+tabs+spSetup(ce);
+  if(!mains.length)return top+tabs+`<div class="note">No main projects yet.${ce?' Open “Main & sub projects” and choose a main project for each sub project.':''}</div>`;
+  const main=mains.some(m=>m.id===S.ui.spMain)?S.ui.spMain:mains[0].id,m=prj(main),subs=prjSubs(main),f=S.ui.spF||'open',q=(S.ui.spQ||'').toLowerCase();
+  const all=prjEntries(main),rows=all.filter(e=>{const sh=shareOf(e.k),auto=!sh&&autoShareFor(main);const st=e.fixed?'fixed':sh?(sh.splits&&sh.splits.length?'shared':'kept'):auto?'auto':'open';e.st=st;
+    return(f==='all'||f===st||(f==='shared'&&st==='auto'))&&(!q||(e.who+' '+e.desc+' '+e.id+' '+e.cat).toLowerCase().includes(q))});
+  const tot=k=>all.filter(e=>e.st===k).reduce((s,e)=>s+e.amt,0),n=k=>all.filter(e=>e.st===k).length;
+  window.__spShown=rows.filter(e=>e.st!=='fixed').map(e=>e.k);const sel=S.ui.spSel||{},nSel=rows.filter(e=>sel[e.k]&&e.st!=='fixed').length;
+  const subTot={};subs.forEach(s=>subTot[s]=0);let onMain=0;all.forEach(e=>{if(e.fixed)return;const sh=shareFor(e.k,main);const sp=sh?shareSplit(sh,e.amt):[];let u=0;sp.forEach(x=>{if(x.p in subTot)subTot[x.p]+=x.amt;u+=x.amt});onMain+=e.amt-u});
+  const stPill=e=>e.st==='shared'?`<span class="pill good">Shared</span> <small class="muted">${esc(spText(shareOf(e.k),e.amt))}</small>`:e.st==='auto'?`<span class="pill acc">Shared automatically</span> <small class="muted">${esc(spText(autoShareFor(main),e.amt))}</small>`:e.st==='kept'?'<span class="pill">Kept on main</span>':e.st==='fixed'?'<span class="pill warn" title="This entry has a Finance allocation; change it in Finance & Books">Allocated in Finance</span>':'<span class="pill bad">Not shared</span>';
+  return top+tabs+`<section class="panel"><div class="form">
+    <div class="f"><label for="spM">Main project</label><select id="spM" onchange="S.ui.spSel={};setUi('spMain',this.value)">${mains.map(x=>`<option value="${x.id}" ${x.id===main?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+    <div class="f"><label for="spF">Show</label><select id="spF" onchange="setUi('spF',this.value)">${[['open',`Not shared yet (${n('open')})`],['shared',`Shared (${n('shared')+n('auto')})`],['kept',`Kept on main (${n('kept')})`],['all',`All (${all.length})`]].map(([k,t])=>`<option value="${k}" ${f===k?'selected':''}>${t}</option>`).join('')}</select></div>
+    <div class="f"><label for="spQ">Search</label><input id="spQ" value="${esc(S.ui.spQ||'')}" placeholder="Name, details, head" onchange="setUi('spQ',this.value)"></div></div>
+   <div class="kpis">${`<div class="kpi"><div class="lbl">Stays on ${esc(m.name.slice(0,30))}</div><div class="v">${rs(onMain)}</div></div>`+subs.map(s=>`<div class="kpi"><div class="lbl">Shared to ${esc(prjShort(s))}</div><div class="v">${rs(subTot[s])}</div></div>`).join('')}</div>
+   ${subs.length?'':`<div class="note bad">${esc(m.name)} has no active sub projects.</div>`}
+   ${can&&subs.length?`<div class="row" style="margin:8px 0"><button class="btn pri" ${nSel?'':'disabled'} onclick="spOpen(null)">Share the ticked entries (${nSel})</button><button class="btn" ${nSel?'':'disabled'} onclick="spKeep()">Keep the ticked on the main project</button>${nSel?`<button class="btn" onclick="spUndoSel()">Undo share of the ticked</button>`:''}<span class="muted">Usual split: ${esc(spUsual(main))}</span></div>`:can?'':'<div class="note">Only Admin / CEO, or the Accountant when allowed in Finance settings, can share costs.</div>'}
+   <div class="tw" style="max-height:62vh"><table><thead><tr>${can?`<th><input type="checkbox" aria-label="Tick all shown" onchange="spTickAll(this.checked)" ${rows.length&&rows.every(e=>sel[e.k]||e.st==='fixed')?'checked':''}></th>`:''}<th>Date</th><th>Entry</th><th>Paid to / details</th><th>Head</th><th class="n">Amount</th><th>Share</th>${can?'<th></th>':''}</tr></thead><tbody>
+   ${rows.slice(0,600).map(e=>`<tr>${can?`<td>${e.st==='fixed'?'':`<input type="checkbox" aria-label="Tick" ${sel[e.k]?'checked':''} onchange="spTick('${e.k}',this.checked)">`}</td>`:''}<td class="mono">${fmtD(e.date)}</td><td><small>${esc(e.kind)}</small> <span class="mono muted">${esc(e.id)}</span></td><td>${esc(e.who)}<br><small class="muted">${esc(e.desc)}</small></td><td><small>${esc(e.cat||'—')}</small></td><td class="n">${num(e.amt)}</td><td>${stPill(e)}</td>${can?`<td style="white-space:nowrap">${e.st==='fixed'?'':`<button class="btn sm" onclick="spOpen('${e.k}')">${e.st==='open'||e.st==='auto'?'Share…':'Change'}</button>`}${e.st==='shared'||e.st==='kept'?` <button class="btn sm" onclick="spUndo('${e.k}')">Undo</button>`:''}</td>`:''}</tr>`).join('')||`<tr><td colspan="8" class="empty">Nothing here.</td></tr>`}
+   </tbody></table></div>${rows.length>600?`<div class="muted">Showing 600 of ${rows.length}. Use Search to narrow.</div>`:''}</section>`}
+window.p_subproj=pSubproj;
+function spText(sh,amt){if(!sh||!sh.splits)return'';const sp=shareSplit(sh,amt);return sp.map(x=>`${prjShort(x.p).slice(0,26)} ${sh.mode==='pct'?((sh.splits.find(y=>y.p===x.p)||{}).v)+'%':num(x.amt)}`).join(' · ')}
+function spUsual(main){const m=prj(main);if(!m||!m.split)return'not set (Main & sub projects tab)';const t=Object.entries(m.split).filter(([,v])=>+v>0).map(([p,v])=>`${prjShort(p)} ${v}%`).join(' · ');return(t||'not set')+(m.autoShare?' · new entries shared automatically':'')}
+function spTick(k,v){S.ui.spSel=S.ui.spSel||{};if(v)S.ui.spSel[k]=1;else delete S.ui.spSel[k];render()}
+function spTickAll(v){S.ui.spSel={};if(v)(window.__spShown||[]).slice(0,600).forEach(k=>S.ui.spSel[k]=1);render()}
+
+// the share window: one entry (by % or amount) or many ticked entries (by %)
+function spOpen(k){if(!canAllocate())return;const main=S.ui.spMain&&prjIsMain(S.ui.spMain)?S.ui.spMain:(S.projects.find(p=>prjIsMain(p.id)&&myProjects().includes(p.id))||{}).id;const subs=prjSubs(main),m=prj(main);
+  const keys=k?[k]:Object.keys(S.ui.spSel||{});const es=prjEntries(main).filter(e=>keys.includes(e.k)&&!e.fixed);if(!es.length){toast('Tick the entries to share first.','bad');return}
+  const total=es.reduce((s,e)=>s+e.amt,0),cur=k?shareOf(k):null,usual=m.split||{};
+  const init=cur&&cur.splits&&cur.splits.length?cur:{mode:'pct',splits:subs.map(p=>({p,v:+usual[p]||0}))};
+  S.ui.sp={keys:es.map(e=>e.k),main,total,one:!!k,mode:init.mode,v:Object.fromEntries(subs.map(p=>[p,+((init.splits.find(x=>x.p===p)||{}).v)||0])),remember:false};spDraw()}
+function spDraw(){const A=S.ui.sp;if(!A)return;const subs=prjSubs(A.main),m=prj(A.main);
+  const sum=subs.reduce((s,p)=>s+(+A.v[p]||0),0),asAmt=A.mode==='amt',left=asAmt?A.total-sum:100-sum,bad=left<-0.001;
+  modal(`<h3>Share to the sub projects</h3><div class="muted">${A.keys.length===1?'1 entry':A.keys.length+' entries'} · ${rs(A.total)} booked to ${esc(m.name)}</div>
+   ${A.one?`<div class="row" style="margin:8px 0"><label><input type="radio" name="spMode" ${!asAmt?'checked':''} onchange="spMode('pct')"> By percentage</label> <label><input type="radio" name="spMode" ${asAmt?'checked':''} onchange="spMode('amt')"> By amount</label></div>`:'<div class="muted" style="margin:6px 0">Many entries are shared by percentage: each entry is divided the same way.</div>'}
+   <div class="tw"><table><thead><tr><th>Sub project</th><th class="n">${asAmt?'Amount (Rs)':'Share %'}</th><th class="n">Comes to</th></tr></thead><tbody>
+   ${subs.map(p=>`<tr><td>${esc(prj(p).name)}</td><td class="n"><input type="number" min="0" step="${asAmt?1:0.01}" style="width:120px" value="${A.v[p]||''}" aria-label="Share for ${esc(prj(p).name)}" oninput="S.ui.sp.v['${p}']=+this.value||0" onchange="spDraw()"></td><td class="n">${num(asAmt?(+A.v[p]||0):Math.round(A.total*(+A.v[p]||0)/100))}</td></tr>`).join('')}
+   <tr><td><b>Stays on ${esc(m.name)}</b></td><td class="n ${bad?'bad':''}">${asAmt?num(left):(Math.round(left*100)/100)+'%'}</td><td class="n">${num(asAmt?left:Math.round(A.total*left/100))}</td></tr></tbody></table></div>
+   ${bad?`<div class="note bad">The shares add up to more than ${asAmt?'the amount':'100%'}.</div>`:''}
+   <div class="row" style="margin:8px 0"><button class="btn sm" onclick="spEqual()">Divide equally</button>${m.split?`<button class="btn sm" onclick="spUseUsual()">Use the usual split</button>`:''}${!asAmt?`<label><input type="checkbox" ${A.remember?'checked':''} onchange="S.ui.sp.remember=this.checked"> Make this the usual split for ${esc(m.name)}</label>`:''}</div>
+   <div class="row"><button class="btn pri" ${bad?'disabled':''} onclick="spSave()">Share</button><button class="btn" onclick="S.ui.sp=null;closeModal()">Cancel</button></div>`)}
+function spMode(md){const A=S.ui.sp;if(!A||A.mode===md)return;const subs=prjSubs(A.main);
+  if(md==='amt')subs.forEach(p=>A.v[p]=Math.round(A.total*(+A.v[p]||0)/100));else subs.forEach(p=>A.v[p]=A.total?Math.round((+A.v[p]||0)/A.total*10000)/100:0);A.mode=md;spDraw()}
+function spEqual(){const A=S.ui.sp,subs=prjSubs(A.main);if(!subs.length)return;if(A.mode==='amt'){const e=Math.floor(A.total/subs.length);subs.forEach((p,i)=>A.v[p]=i===subs.length-1?A.total-e*(subs.length-1):e)}else{const e=Math.floor(10000/subs.length)/100;subs.forEach((p,i)=>A.v[p]=i===subs.length-1?Math.round((100-e*(subs.length-1))*100)/100:e)}spDraw()}
+function spUseUsual(){const A=S.ui.sp,m=prj(A.main);if(!m.split)return;A.mode='pct';prjSubs(A.main).forEach(p=>A.v[p]=+m.split[p]||0);spDraw()}
+function spSave(){if(!canAllocate())return;const A=S.ui.sp;if(!A)return;const subs=prjSubs(A.main),sum=subs.reduce((s,p)=>s+(+A.v[p]||0),0);
+  if(A.mode==='amt'?sum>A.total+0.5:sum>100.001){toast('The shares add up to too much.','bad');return}
+  const splits=subs.filter(p=>+A.v[p]>0).map(p=>({p,v:+A.v[p]}));if(!splits.length){toast('Give at least one sub project a share, or use “Keep on main project”.','bad');return}
+  const es=prjEntries(A.main);S.alloc=S.alloc||[];
+  A.keys.forEach(k=>{const e=es.find(x=>x.k===k);const x={id:'SH:'+k,share:true,main:A.main,mode:A.mode,splits,total:e?e.amt:A.total,why:'Shared to sub projects',by:actorName(),byActor:actor(),ts:Date.now()};
+    const i=S.alloc.findIndex(a=>a.id===x.id);if(i>=0){x.prev=S.alloc[i].splits;S.alloc[i]=x}else S.alloc.push(x)});
+  if(A.remember&&A.mode==='pct'){const m=prj(A.main);m.split=Object.fromEntries(subs.map(p=>[p,+A.v[p]||0]))}
+  S.audit.unshift({id:nid('AU'),ts:Date.now(),t:`${actorName()} shared ${A.keys.length} entr${A.keys.length===1?'y':'ies'} of ${A.main} (${rs(A.total)}) to sub projects: ${splits.map(s=>s.p+' '+(A.mode==='pct'?s.v+'%':num(s.v))).join(', ')}`});
+  S.ui.sp=null;S.ui.spSel={};GL.sig='';closeModal();render();toast(`Shared ${A.keys.length} entr${A.keys.length===1?'y':'ies'}.`)}
+function spKeep(){if(!canAllocate())return;const main=S.ui.spMain||(S.projects.find(p=>prjIsMain(p.id))||{}).id;const keys=Object.keys(S.ui.spSel||{});if(!keys.length)return;S.alloc=S.alloc||[];
+  keys.forEach(k=>{const x={id:'SH:'+k,share:true,main,mode:'pct',splits:[],why:'Kept on the main project',by:actorName(),byActor:actor(),ts:Date.now()};const i=S.alloc.findIndex(a=>a.id===x.id);if(i>=0)S.alloc[i]=x;else S.alloc.push(x)});
+  S.audit.unshift({id:nid('AU'),ts:Date.now(),t:`${actorName()} kept ${keys.length} entries on ${main}`});S.ui.spSel={};GL.sig='';render();toast(`${keys.length} kept on the main project.`)}
+function spUndo(k){if(!canAllocate())return;S.alloc=(S.alloc||[]).filter(a=>a.id!=='SH:'+k);S.audit.unshift({id:nid('AU'),ts:Date.now(),t:`${actorName()} undid the share of ${k}`});GL.sig='';render();toast('Back on the main project.')}
+function spUndoSel(){if(!canAllocate())return;const keys=Object.keys(S.ui.spSel||{});S.alloc=(S.alloc||[]).filter(a=>!keys.some(k=>a.id==='SH:'+k));S.ui.spSel={};GL.sig='';render();toast('Back on the main project.')}
+
+// setting up: which project is main, which are its sub projects, and the usual split
+function spSetup(ce){const ps=S.projects.filter(p=>ce||myProjects().includes(p.id)),act=ps.filter(p=>p.active!==false),ord=prjOrdered(ps.map(p=>p.id));
+  const mainOpts=(p)=>`<option value="">— none: it is a main project —</option>${act.filter(x=>x.id!==p.id&&!x.parent).map(x=>`<option value="${x.id}" ${p.parent===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}`;
+  return`<section class="panel"><header><h3>Projects</h3><span class="muted">${ce?'Choose the main project of each sub project. A project with sub projects becomes a main project.':'Only Admin / CEO can change this.'}</span></header>
+   <div class="tw"><table><thead><tr><th>ID</th><th>Project</th><th>City</th><th>Main project</th><th>Usual split to its sub projects</th><th>Status</th></tr></thead><tbody>
+   ${ord.map(id=>{const p=prj(id),isM=prjIsMain(id),subs=prjSubs(id);return`<tr><td class="mono">${id}</td><td>${p.parent?'↳ ':''}${isM?'<b>':''}${esc(p.name)}${isM?'</b> <span class="pill acc">Main</span>':''}</td><td>${esc(p.city||'')}</td>
+     <td>${ce&&!isM?`<select aria-label="Main project of ${esc(p.name)}" onchange="spSetParent('${id}',this.value)">${mainOpts(p)}</select>`:p.parent?esc((prj(p.parent)||{}).name||p.parent):isM?'—':'<span class="muted">none</span>'}</td>
+     <td>${isM&&subs.length?subs.map(s=>`<label style="display:inline-flex;gap:4px;align-items:center;margin-right:10px"><small>${esc(prjShort(s))}</small><input type="number" min="0" max="100" style="width:64px" value="${(p.split||{})[s]??''}" ${ce?'':'disabled'} aria-label="Usual % for ${esc(prj(s).name)}" onchange="spSetSplit('${id}','${s}',this.value)">%</label>`).join('')+`<br><label><input type="checkbox" ${p.autoShare?'checked':''} ${ce?'':'disabled'} onchange="spSetAuto('${id}',this.checked)"> Share new entries automatically by this split</label>`:'<span class="muted">—</span>'}</td>
+     <td>${p.active===false?'<span class="pill">Closed</span>':'<span class="pill good">Active</span>'}</td></tr>`}).join('')}</tbody></table></div></section>
+   ${ce?`<section class="panel"><header><h3>Add a project</h3></header><div class="form"><div class="f"><label for="spNn">Name</label><input id="spNn"></div><div class="f"><label for="spNc">City</label><input id="spNc" list="spCities"><datalist id="spCities">${[...new Set(S.projects.map(p=>p.city).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+     <div class="f"><label for="spNp">Main project</label><select id="spNp"><option value="">— it is a main project —</option>${act.filter(x=>!x.parent).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div><div class="f"><button class="btn pri" onclick="spAdd()">Add project</button></div></div></section>`:''}`}
+function spSetParent(id,v){if(role()!=='CEO')return;const p=prj(id);if(!p)return;if(v&&(v===id||(prj(v)||{}).parent)){toast('A sub project cannot have sub projects of its own.','bad');render();return}
+  const was=p.parent||'';if(v)p.parent=v;else delete p.parent;if(v&&!p.owner&&prj(v).owner)p.owner=prj(v).owner;
+  [was,v].filter(Boolean).forEach(m=>{const M=prj(m);if(M&&M.split){Object.keys(M.split).forEach(s=>{if(!prjSubsAll(m).includes(s))delete M.split[s]})}});
+  S.audit.unshift({id:nid('AU'),ts:Date.now(),t:`${actorName()} set the main project of ${id} to ${v||'none'}`});GL.sig='';render();toast(v?`${p.name} is now a sub project of ${prj(v).name}.`:`${p.name} is a main project.`)}
+function spSetSplit(m,s,v){if(role()!=='CEO')return;const M=prj(m);M.split=M.split||{};M.split[s]=Math.max(0,Math.min(100,+v||0));const sum=Object.values(M.split).reduce((a,b)=>a+(+b||0),0);GL.sig='';render();if(sum>100)toast(`The usual split adds up to ${sum}%: keep it at 100% or less.`,'bad')}
+function spSetAuto(m,v){if(role()!=='CEO')return;const M=prj(m);if(v&&!M.split){toast('Set the usual split first.','bad');render();return}M.autoShare=!!v;S.audit.unshift({id:nid('AU'),ts:Date.now(),t:`${actorName()} turned automatic sharing ${v?'on':'off'} for ${m}`});GL.sig='';render()}
+function spAdd(){if(role()!=='CEO')return;const g=k=>document.getElementById(k).value.trim();const name=g('spNn'),city=g('spNc'),parent=g('spNp');if(!name||!city){toast('Enter the name and city.','bad');return}
+  if(S.projects.some(p=>p.name.trim().toLowerCase()===name.toLowerCase())){toast('A project with that name exists.','bad');return}
+  const id=nextProjId(),o={id,name,city,active:true};if(parent){o.parent=parent;if(prj(parent).owner)o.owner=prj(parent).owner}else if(typeof projOwner==='function')o.owner='MYS';
+  S.projects.push(o);S.cash=S.cash||{};if(!S.cash[id])S.cash[id]={project:id,cashier:'',inHand:0,tx:[]};if(window.LIVE&&LIVE.projects&&!LIVE.projects.includes(id))LIVE.projects.push(id);
+  S.audit.unshift({id:nid('AU'),ts:Date.now(),t:`${actorName()} added project ${id} ${name}${parent?' under '+parent:''}`});render();toast(`${id} added.`)}
+
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){
   try{const t=localStorage.getItem(KEY);S=t?JSON.parse(t):seed()}catch(e){S=seed()}

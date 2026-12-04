@@ -6295,6 +6295,24 @@ function projPick(p){S.ui.project=p;S.ui.draft=null;render()}
     const mt=main.querySelector('.modtabs');if(mt)mt.insertAdjacentHTML('afterend',strip);else main.insertAdjacentHTML('afterbegin',strip)}}catch(e){console.error('all projects',e)}return out}})();
 (function(){if(typeof document==='undefined'||!document.head)return;const st=document.createElement('style');st.textContent='.projpick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;padding:8px 10px;border:1px dashed var(--line,#c9d4e5);border-radius:10px;background:var(--surface,#fff)}.projpick span{font-size:13px;opacity:.75;margin-right:4px}.projpick button{border:1px solid var(--line,#c9d4e5);background:transparent;border-radius:16px;padding:5px 12px;cursor:pointer;font:inherit;font-size:13px}.projpick button.on{background:#0b3a8f;color:#fff;border-color:#0b3a8f}';document.head.appendChild(st)})();
 
+/* ============ V18.3 · Finance → Ledgers: an employee's ledger opens with four amounts ============ */
+// 1 Total payments received · 2 of which salary / incentive · 3 spent on the company's behalf · 4 cash in hand (1 − 2 − 3).
+// The ledger's date and project filters apply to all four.
+function empPayKind(e){const p=e.kind==='payment'?(S.payments||[]).find(x=>x.id===e.id):null,pr=p&&p.pr?(S.prs||[]).find(x=>x.id===p.pr):null;
+  const t=[p&&p.cat,p&&p.purpose,p&&p.ref,p&&p.note,p&&p.desc,pr&&pr.purpose,e.t,e.desc,e.label].filter(Boolean).join(' ');
+  return/salary|salaries|incentive|bonus|overtime|payroll|pay slip|payslip|wages?\b/i.test(t)?'sal':'cash'}
+(function(){if(typeof partyLedgerTable!=='function')return;const t0=partyLedgerTable;partyLedgerTable=function(pid){let h=t0.apply(this,arguments);try{
+  const d=who(pid)||{};if(!(isK(d,'Employee')&&!isK(d,'Vendor')&&!isK(d,'Contractor')))return h;const F=ledgerFiltered(pid);if(!F||!Array.isArray(F.rows))return h;
+  const inR=x=>(!F.f||x>=F.f)&&(!F.t||x<=F.t);
+  const recv=F.rows.reduce((s,e)=>s+(+e.dr||0),0),sal=F.rows.filter(e=>(+e.dr||0)&&empPayKind(e)==='sal').reduce((s,e)=>s+(+e.dr||0),0);
+  const spent=(S.spends||[]).filter(x=>x.emp===pid&&x.status==='Accepted'&&x.source!=='own'&&inR(x.date)&&(!F.ps||!F.ps.length||F.ps.includes(x.project||''))).reduce((s,x)=>s+(+x.amount||0),0);
+  const cash=recv-sal-spent;
+  const k=(l,v,sub)=>`<div class="kpi"><div class="lbl">${l}</div><div class="v">${rs(v)}</div>${sub?`<small class="muted">${sub}</small>`:''}</div>`;
+  const box=`<div class="kpis" style="margin-bottom:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${k('Total payments received',recv)}${k('Against salary / incentive',sal)}${k('Spent on company’s behalf',spent,'Accepted spending')}${k(cash>=0?'Cash in hand':'Company owes (spent from own pocket)',Math.abs(cash),'Received − salary − spent')}</div>`;
+  const a=h.indexOf('<div class="kpis" style="margin-bottom:8px">');if(a<0)return box+h;const b=h.indexOf('</div></div></div>',a);if(b<0)return h;
+  h=h.slice(0,a)+box+h.slice(b+18);
+  return h.replace('<div class="muted" style="margin-bottom:6px">Salary earned and advances are under HR → Employee ledgers; this list is every payment made to this person.</div>','<div class="muted" style="margin-bottom:6px">Every payment made to this person is listed below. Salary earned and leave are under HR → Employee ledgers.</div>')}catch(e){console.error('emp ledger',e)}return h}})();
+
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){
   try{const t=localStorage.getItem(KEY);S=t?JSON.parse(t):seed()}catch(e){S=seed()}

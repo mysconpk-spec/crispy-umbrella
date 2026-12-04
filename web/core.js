@@ -5382,6 +5382,7 @@ PAGES.forEach(p=>{if(p[0]==='groups')p[1]='MYSapp'});
 .wa-sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:6px}.wa-sheet button{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:transparent;font:inherit;font-size:13px;cursor:pointer;color:inherit}
 .wa-sheet span{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:24px;color:#fff}
 .wa-nav{display:flex;border-top:1px solid var(--line);background:var(--surface)}.wa-nav button{flex:1;border:0;background:transparent;font:inherit;font-size:12px;padding:7px 4px 9px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;color:var(--muted)}
+.wa-erp{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--wa-me,#e3edff);color:inherit;font:inherit;font-weight:700;font-size:14px;padding:5px 12px 5px 6px;border-radius:16px;cursor:pointer}.wa-erp img{width:22px;height:22px;border-radius:6px}
 .wa-nav button.on{color:var(--ink,inherit);font-weight:700}.wa-ni{position:relative;display:grid;place-items:center;width:56px;height:30px;border-radius:15px;font-size:18px}.wa-nav button.on .wa-ni{background:var(--wa-me)}
 .wa-ni img{width:24px;height:24px;border-radius:6px}.wa-ni i{position:absolute;top:-3px;right:6px;background:var(--accent);color:var(--accent-ink,#fff);font-style:normal;font-size:10px;font-weight:700;border-radius:9px;padding:1px 5px}
 .wa-upd{flex:1;overflow:auto;padding:8px 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;align-content:start}
@@ -5429,15 +5430,14 @@ window.p_groups=function(){const ce=role()==='CEO',f=S.ui.cgF||'all',q=(S.ui.cgQ
     <label><input type="checkbox" ${cgHomeOn()?'checked':''} onchange="try{localStorage.setItem('cgHome',this.checked?'1':'0')}catch(e){};toast(this.checked?'MYSCON will open on Chats.':'MYSCON will open on the main menu.')"> Open MYSCON on Chats</label>
     ${cgPushLive()&&LIVE.push.state()==='granted'?`<button onclick="S.ui.cgMenu=0;cgPushTest()">🔔 Send a test notification</button>`:''}
     ${['VN','CT'].includes(role())?'':`<button onclick="S.ui.cgMenu=0;go('chat')">🗂️ Older project chats</button>`}<button onclick="S.ui.cgMenu=0;cgToMenu()">☰ MYSCON menu</button>${typeof window.appRefresh==='function'?`<button onclick="S.ui.cgMenu=0;appRefresh()">⟳ Refresh: latest version and data</button>`:''}${typeof window.signOut==='function'&&window.LIVE&&LIVE.uid?`<button onclick="S.ui.cgMenu=0;signOut()">🚪 Sign out</button>`:''}</div>`:'';
-  const side=`<aside class="wa-list"><div class="wa-top"><button class="wa-ib wa-back" style="display:inline-block" onclick="cgToMenu()" aria-label="MYSCON menu" title="MYSCON menu">☰</button><b>${S.ui.cgTab==='updates'?'Updates':'MYSapp'}</b><button class="wa-ib" onclick="S.ui.cgMenu=!S.ui.cgMenu;render()" aria-label="More">⋮</button></div>${menu}
+  const side=`<aside class="wa-list"><div class="wa-top"><button class="wa-erp" onclick="cgToMenu()" title="Open MYSCON ERP"><img src="icons/icon-192.png" alt="" onerror="this.remove()">ERP</button><b>${S.ui.cgTab==='updates'?'Updates':'MYSapp'}</b><button class="wa-ib" onclick="S.ui.cgMenu=!S.ui.cgMenu;render()" aria-label="More">⋮</button></div>${menu}
    ${cgPushNote()}${S.ui.cgTab==='updates'?cgUpdates():`<input class="wa-search" placeholder="Search" aria-label="Search chats" value="${esc(S.ui.cgQ||'')}" oninput="S.ui.cgQ=this.value;render();const i=document.querySelector('.wa-search');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
    <div class="wa-filt">${[['all','All'],['unread','Unread'],['groups','Groups']].map(([k,l])=>`<button class="${f===k?'on':''}" onclick="setUi('cgF','${k}')">${l}</button>`).join('')}</div>
    <div class="wa-items">${items||`<div class="wa-empty">${all.length?'Nothing here.':ce?'No chats yet. Press + to start a chat or make a group.':'No chats yet. Press + to message a colleague. Admin / CEO adds you to groups.'}</div>`}</div>
    ${['VN','CT'].includes(role())&&!ce?'':`<button class="wa-fab" onclick="${ce?'cgFab()':'cgNewChat()'}" aria-label="New chat" title="New chat">+</button>`}`}
    <nav class="wa-nav" aria-label="MYSapp"><button class="${S.ui.cgTab!=='updates'?'on':''}" onclick="S.ui.cgTab='chats';render()"><span class="wa-ni">💬${all.reduce((n,c)=>n+c.unread,0)?`<i>${all.reduce((n,c)=>n+c.unread,0)}</i>`:''}</span>Chats</button>
     <button class="${S.ui.cgTab==='updates'?'on':''}" onclick="S.ui.cgTab='updates';render()"><span class="wa-ni">🏗️</span>Updates</button>
-    <button onclick="hrOpen()" title="Attendance and leave"><span class="wa-ni">🕘${typeof hrNeedsMark==='function'&&hrNeedsMark()?'<i>!</i>':''}</span>HR</button>
-    <button onclick="cgToMenu()" title="Open MYSCON ERP"><span class="wa-ni"><img src="icons/icon-192.png" alt="" onerror="this.replaceWith(document.createTextNode('🏢'))"></span>ERP</button></nav></aside>`;
+    <button onclick="hrOpen()" title="Attendance and leave"><span class="wa-ni">🕘${typeof hrNeedsMark==='function'&&hrNeedsMark()?'<i>!</i>':''}</span>HR</button></nav></aside>`;
   return`<div class="wa ${id?'open':''}">${side}<section class="wa-conv">${id?cgConv(id):`<div class="wa-empty"><div><img src="icons/mysapp-192.png" alt="" style="width:72px;height:72px;border-radius:18px" onerror="this.remove()"><br><b>MYSapp</b><p>Groups, chats, voice messages, photos, bills and payment requests, in one place.</p></div></div>`}</section></div>`};
 function cgPushNote(){if(!cgPushLive())return'';const st=LIVE.push.state();if(st==='granted')return'';
   if(LIVE.push.standaloneNeeded())return`<div class="wa-note">🔔 iPhone: Share → <b>Add to Home Screen</b>, open MYSCON from the icon, then turn notifications on here.</div>`;
@@ -5576,10 +5576,15 @@ let cgSw=null;(document.addEventListener||function(){}).call(document,'touchstar
 function cgHomeWanted(){let v=null;try{v=localStorage.getItem('cgHome')}catch(e){}return window.MYSAPP||v==='1'||(v===null&&role()!=='CEO')}
 cgHomeOn=function(){return cgHomeWanted()};
 function cgCanChat(){return PAGES.some(p=>p[0]==='groups'&&p[2].includes(role()))}
-// MYSapp button in the ERP top bar
-(function(){const r0=render;window.render=render=function(){const out=r0.apply(this,arguments);try{if(cgCanChat()){let b=document.getElementById('mysBtn');const n=cgUnreadAll();
-  if(!b){const t=document.querySelector('.top');if(t){const ref=document.getElementById('camBtn')||[...t.querySelectorAll('button')].find(x=>/Help|Sign out/.test(x.textContent));const h='<button id="mysBtn" class="out" onclick="cgGoChats()" title="MYSapp: chats and groups">💬 MYSapp</button>';if(ref)ref.insertAdjacentHTML('beforebegin',h);else t.insertAdjacentHTML('beforeend',h);b=document.getElementById('mysBtn')}}
-  if(b){const bd=b.querySelector('.badge');if(n){if(bd)bd.textContent=n;else b.insertAdjacentHTML('beforeend',`<span class="badge">${n}</span>`)}else if(bd)bd.remove();b.style.outline=S.ui.page==='groups'?'2px solid #fff':''}}}catch(e){}return out}})();
+// The MYSCON logo at the top left switches between the ERP and Chats (the unread count shows on the logo)
+(function(){const r0=render;window.render=render=function(){const out=r0.apply(this,arguments);try{const old=document.getElementById('mysBtn');if(old)old.remove();
+  const br=document.querySelector('.top .brand');if(br&&cgCanChat()){const n=cgUnreadAll(),onChats=S.ui.page==='groups';
+    if(!br.dataset.sw){br.dataset.sw='1';br.setAttribute('role','button');br.tabIndex=0;br.style.cursor='pointer';br.style.position='relative';
+      br.addEventListener('click',()=>{if(S.ui.page==='groups')cgToMenu();else cgGoChats()});br.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();br.click()}})}
+    br.title=onChats?'Open MYSCON ERP':'Open Chats (MYSapp)';br.setAttribute('aria-label',br.title);
+    let sw=br.querySelector('.sw');if(!sw){br.insertAdjacentHTML('beforeend','<span class="sw"></span>');sw=br.querySelector('.sw')}
+    sw.innerHTML=onChats?'ERP':`💬 Chats${n?`<span class="badge">${n}</span>`:''}`;const bd=br.querySelector(':scope > .badge');if(bd)bd.remove()}}catch(e){}return out}})();
+(function(){const st=document.createElement('style');st.textContent='.top .brand .sw{position:relative;margin-left:10px;background:#fff;color:#0b3a8f;font:700 13px/1 system-ui,sans-serif;letter-spacing:0;padding:6px 12px;border-radius:14px;white-space:nowrap}.top .brand .sw .badge{position:absolute;top:-8px;right:-8px}';document.head.appendChild(st)})();
 function cgGoChats(){S.ui.cgTab='chats';go('groups')}
 // a file picker or camera sends the app to the background: never jump away from what the person was doing then
 (function(){if(typeof HTMLInputElement==='undefined')return;const c0=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(this.type==='file')window.__cgPick=Date.now();return c0.apply(this,arguments)}})();

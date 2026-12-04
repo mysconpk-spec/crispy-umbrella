@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MYSapp</title>
+<meta name="theme-color" content="#1253C8">
+<link rel="manifest" href="mysapp.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/mysapp-192.png">
+<meta name="apple-mobile-web-app-title" content="MYSapp">
+<script>window.MYSAPP=true</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="core.css">
+<style>
+  html,body{margin:0}
+  :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+  [hidden]{display:none!important}
+  #splash{position:fixed;inset:0;display:none;place-items:center;background:var(--bg,#f4f6fa);z-index:100;text-align:center}
+  html.has-login #splash{display:grid}html.has-login #login{display:none!important}
+  #splash img{width:84px;height:84px;border-radius:20px}#splash .sp{width:28px;height:28px;border:3px solid #cbd5e1;border-top-color:#1253c8;border-radius:50%;animation:spn .8s linear infinite;margin:16px auto 8px}@keyframes spn{to{transform:rotate(360deg)}}
+  #splashMsg{color:#64748b;font-size:14px;max-width:280px;margin:0 auto}
+
+  .gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding-block:24px;
+    padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:linear-gradient(150deg,#0B2347 0%,#0E3470 55%,#1565D8 100%)}
+  .gate form{background:var(--surface);border-radius:6px;border-top:5px solid #1E9BF0;box-shadow:0 12px 40px rgba(0,0,0,.3);padding:24px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
+  .gate .brand{color:var(--ink)}
+  .gate-logo{display:block;width:210px;max-width:70%;margin:0 auto 4px;background:#fff;border-radius:8px;padding:6px}
+  .gate .msg{min-height:20px;font-size:13px;color:var(--muted)}
+  .top .out{background:transparent;color:#fff;border:1px solid color-mix(in srgb,var(--bg) 35%,transparent);border-radius:4px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+  .top select:disabled{opacity:1}
+  .livebar{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:40;background:var(--accent);color:var(--accent-ink);
+    border-radius:20px;padding:7px 8px 7px 16px;display:flex;gap:10px;align-items:center;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  .livebar button{border:0;border-radius:14px;padding:4px 12px;font:inherit;font-weight:600;cursor:pointer;background:var(--accent-ink);color:var(--accent)}
+  .asbar{position:sticky;top:0;z-index:30;background:#B45309;color:#fff;padding:8px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:13px;flex-wrap:wrap}
+  .asbar button{border:0;border-radius:14px;padding:5px 14px;font:inherit;font-weight:600;cursor:pointer;background:#fff;color:#B45309}
+  body.acting .top{border-bottom-color:#F59E0B}
+  details.dd{position:relative;display:inline-block;min-width:150px;max-width:260px}
+  details.dd>summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:6px;padding:5px 26px 5px 9px;font-size:12.5px;background:var(--surface);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+  details.dd>summary::-webkit-details-marker{display:none}
+  details.dd>summary::after{content:'▾';position:absolute;right:8px;top:4px;color:var(--muted)}
+  details.dd[open]>summary{border-color:var(--accent)}
+  .ddbox{position:absolute;z-index:40;top:calc(100% + 4px);left:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:8px 10px;display:flex;flex-direction:column;gap:4px;max-height:280px;overflow:auto;min-width:220px}
+  .ddbox.wide{min-width:320px}
+  .netbar{background:var(--bad);color:#fff;text-align:center;padding:6px 16px;font-size:13px}
+</style>
+</head>
+<body>
+<script>(function(){try{if(Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token$/.test(k)&&localStorage.getItem(k)}))document.documentElement.classList.add('has-login')}catch(e){}})()</script>
+<div id="splash" role="status"><div><img src="icons/mysapp-192.png" alt=""><div class="sp"></div><div id="splashMsg">Opening…</div></div></div>
+<section id="login" class="gate">
+  <form id="loginForm" autocomplete="on">
+    <img class="gate-logo" src="icons/logo.png" alt="MYSCON Group · Building a better tomorrow">
+    <div class="muted">Sign in with your login ID or email and password.</div>
+    <div class="f"><label for="lgEmail">Login ID or email</label><input id="lgEmail" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" required></div>
+    <div class="f"><label for="lgPass">Password</label><input id="lgPass" type="password" autocomplete="current-password" required></div>
+    <button class="btn pri" type="submit">Sign in</button>
+    <button class="btn" type="button" id="forgotBtn">Forgot password</button>
+    <button class="btn" type="button" id="regBtn" onclick="regStart()" style="border-color:#1E9BF0;color:#1565D8;font-weight:600">New here? Register as employee, vendor or contractor</button>
+    <div class="msg" id="loginMsg" role="status"></div>
+    <button class="btn" type="button" style="font-size:12px;background:transparent;border:0;color:var(--muted);text-decoration:underline" onclick="forgetDevice()">Shared computer? Remove saved data from this device</button>
+  </form>
+</section>
+<section id="newPass" class="gate" hidden>
+  <form id="newPassForm">
+    <div class="brand"><i></i><span>MY<b>S</b>CON <small class="grp">GROUP</small></span></div>
+    <h3>Set a new password</h3>
+    <div class="f"><label for="npPass">New password (8+ characters)</label><input id="npPass" type="password" autocomplete="new-password" required></div>
+    <button class="btn pri" type="submit">Save password</button>
+    <div class="msg" id="npMsg" role="status"></div>
+  </form>
+</section>
+
+<div id="appRoot" hidden>
+  <div class="netbar" id="netBar" hidden>No connection. Recent changes are not saved yet.</div>
+  <div class="top">
+    <div class="brand"><i></i><span>MY<b>S</b>CON <small class="grp">GROUP</small></span></div>
+    <div class="ctl"><span>Signed in</span><select id="roleSel" disabled aria-label="Signed in as"></select></div>
+    <div class="ctl" id="asWrap" hidden><span>Work as</span><select id="asSel" onchange="setAs(this.value)" aria-label="Work as another account"></select></div>
+    <div class="ctl" id="actWrap" hidden><span>Acting as</span><select id="actSel" onchange="setAct(this.value)" aria-label="Acting as"></select></div>
+    <div class="ctl"><span>Project</span><select id="projSel" onchange="setProject(this.value)" aria-label="Project"></select></div>
+    <div class="clock" id="clock"></div>
+    <button class="out" onclick="changePw()" title="Change your password">Password</button>
+    <button class="out" onclick="signOut()">Sign out</button>
+  </div>
+  <div class="shell">
+    <nav class="rail" id="rail" aria-label="Modules"></nav>
+    <main id="main"></main>
+  </div>
+</div>
+<div class="livebar" id="liveBar" hidden><span>Your team made changes</span><button onclick="showUpdates()">Show</button></div>
+<div id="modalRoot"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>window.LIVE = { projects: [] };</script>
+<script src="core.js"></script>
+<script src="live.js"></script>
+</body>
+</html>

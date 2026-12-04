@@ -1,0 +1,29 @@
+name: Publish MYSCON website
+# Every change to the web folder is published to Cloudflare Pages (project "myscon" → https://myscon.pages.dev).
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/publish.yml']
+  workflow_dispatch:
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy web --project-name=myscon --branch=main --commit-dirty=true
+      - name: Check the live site has this version
+        run: |
+          want=$(grep -o "myscon-v[0-9-]*" web/sw.js | head -1)
+          for i in 1 2 3 4 5 6; do
+            got=$(curl -s "https://myscon.pages.dev/sw.js?t=$(date +%s)" | grep -o "myscon-v[0-9-]*" | head -1)
+            echo "live: $got  wanted: $want"
+            [ "$got" = "$want" ] && exit 0
+            sleep 10
+          done
+          echo "::error::The upload worked but myscon.pages.dev still shows $got. The Cloudflare project's production branch may not be 'main'."
+          exit 1

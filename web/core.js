@@ -6355,6 +6355,23 @@ function invLink(pid,id){if(role()!=='CEO')return;(S.invParties||[]).forEach(p=>
     else if(role()==='CEO'&&(S.invParties||[]).length)invH=`<div class="row" style="margin:6px 0;font-size:13px"><span class="muted">Also an investor or lender?</span><select aria-label="Investor record" onchange="invLink('${pid}',this.value)"><option value="">Link his Inv & Loans record…</option>${(S.invParties||[]).filter(p=>!p.dir).map(p=>`<option value="${p.id}">${esc(p.name)} · ${esc(p.kind||'')}</option>`).join('')}</select></div>`;
     return ledgerFilterBar(F)+`<div class="muted" style="margin-bottom:6px">${esc(rolesTxt)}</div>`+kp+rec+invH+tbl}catch(e){console.error('employee statement',e);return t0.apply(this,arguments)}}})();
 
+/* ============ V18.5 · Ledgers and the duplicate check live in Directory; merge / renumber parties from Directory ============ */
+PAGES.push(['dupchk','Duplicate check',['CEO']]);
+(function(){const f=MODS.find(x=>x.id==='finance');if(f)f.kids=f.kids.filter(k=>k[0]!=='ledgers');
+  if(!MODS.some(x=>x.id==='directory'))MODS.push({id:'directory',label:'Directory',kids:[['directory','Directory'],['ledgers','Ledgers'],['dupchk','Duplicate check']]})})();
+// Ledgers: the party list and ledger only (merging and renumbering moved to Directory)
+(function(){const l0=window.p_ledgers;window.p_ledgers=function(){let h=l0.apply(this,arguments);
+  const a=h.indexOf('<div class="row" style="margin-bottom:8px"><button class="btn');if(a>=0){const b=h.indexOf('</div>',a);if(b>0&&/Duplicate check|Back to ledgers/.test(h.slice(a,b)))h=h.slice(0,a)+h.slice(b+6)}
+  return h.replace('<button class="btn sm" onclick="mergeModal()">Merge two parties</button>','')}})();
+window.p_dupchk=function(){if(role()!=='CEO')return'<div class="note">Only Admin / CEO.</div>';const keep=S.ui.dupOn;S.ui.dupOn=true;let h='';try{h=window.p_ledgers()}finally{S.ui.dupOn=keep}
+  return h.replace(/<h2>Ledgers<\/h2>/,'<h2>Duplicate check</h2>')};
+// Directory: merge two parties and give new codes (Admin / CEO)
+(function(){const d0=typeof pDir==='function'?pDir:null;if(!d0)return;const f=function(){let h=d0.apply(this,arguments);if(role()!=='CEO')return h;
+  const row=`<div class="row" style="margin:0 0 10px"><button class="btn" onclick="mergeModal()">Merge two parties</button>${typeof dirRenumberOpen==='function'?'<button class="btn" onclick="dirRenumberOpen()">Give new Directory codes</button>':''}<button class="btn" onclick="goKid('dupchk','directory')">Duplicate check</button></div>`;
+  const i=h.indexOf('</div></div>');return i>0&&h.indexOf('class="pagehead"')>=0?h.slice(0,i+12)+row+h.slice(i+12):row+h};window.p_directory=f;try{pDir=f}catch(e){}})();
+// the Finance approvals stay in Finance → Books, not on the Directory pages
+(function(){const w0=myWaiting;myWaiting=function(){const w=w0.apply(this,arguments);return['ledgers','dupchk','directory'].includes(S.ui.page)?w.filter(x=>!['book entries to approve','bank lines to book','Google Sheet changes'].includes(x[1])):w}})();
+
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){
   try{const t=localStorage.getItem(KEY);S=t?JSON.parse(t):seed()}catch(e){S=seed()}

@@ -498,8 +498,16 @@
     return { labour, work, bills: S.cbills.filter((b) => b.contractor === c), ledger: S.bills.filter((b) => b.payee === c), pays: S.payments.filter((x) => x.payee === c), rets: S.retentions.filter((r) => r.contractor === c) };
   };
 
+  // today's attendance from the server (a mark can reach the server while its answer is lost on a weak signal)
+  L.fetchMyAtt = async function () {
+    const emp = L.emp || (typeof myEmp === 'function' ? myEmp() : null); if (!emp) return null;
+    const id = 'SA-' + String(emp).replace(/-/g, '') + '-' + TODAY.replace(/-/g, '');
+    const { data, error } = await sb.from('records').select('data').eq('coll', 'staffAtt').eq('id', id).maybeSingle();
+    if (error || !data) return null; apply('staffAtt', id, data.data); return data.data;
+  };
   L.markAttendance = async function (arrival, loc) {
     const { data, error } = await sb.rpc('mark_attendance', { arrival, lat: loc.lat, lng: loc.lng, acc: loc.acc });
+    if (error && /already marked/i.test(error.message || '')) { const a = await L.fetchMyAtt(); render(); toast(a ? 'You are already marked present today (arrived ' + a.arrival + ').' : clean(error.message)); return; }
     if (error) { toast(clean(error.message), 'bad'); return; }
     apply('staffAtt', data.id, data); render();
     toast(data.inside ? 'Attendance marked. Location confirmed at site.' : 'Attendance marked, but you are outside the site area. Your manager has been told.');

@@ -5961,6 +5961,7 @@ function hrNeedsMark(){try{const emp=myEmp();if(!emp)return false;const res=term
 function hrOpen(){const emp=myEmp();
   if(!emp){modal(`<h3>HR</h3><p>Your login is not linked to a staff record yet, so attendance cannot be marked. Ask Admin / CEO to link it in Users & Roles.</p><div class="row"><button class="btn" onclick="closeModal()">Close</button></div>`);return}
   const a=hrTodayAtt(emp),lv=hrTodayLeave(emp),d=who(emp),off=!terms(emp).resident&&isOff(TODAY);
+  if(!a&&window.LIVE&&LIVE.fetchMyAtt&&!hrOpen.checking){hrOpen.checking=1;LIVE.fetchMyAtt().then(x=>{hrOpen.checking=0;if(x&&document.querySelector('.modal h3')&&/^HR ·/.test(document.querySelector('.modal h3').textContent))hrOpen()}).catch(()=>{hrOpen.checking=0})}
   const status=a&&a.status!=='Absent'?`<div class="note good">✅ Present today · arrived ${esc(a.arrival||'')}${a.leaving?' · left '+esc(a.leaving):''} · ${a.inside?'location confirmed at site':'<b>outside the site area</b>'}</div>`
     :lv?`<div class="note">📝 ${esc(ltype(lv.type))} leave for today · <b>${esc(lv.status)}</b></div>`:off?'<div class="note">Today is your weekly off.</div>':'<div class="note warn">Attendance not marked yet today.</div>';
   const big='style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px;font-size:17px;font-weight:700;border-radius:10px;margin:6px 0"';

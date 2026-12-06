@@ -440,10 +440,26 @@
 
   /* ---------------- v15: registration, websites, TCS, backup ---------------- */
   L.regSubmit = async function (kind, x, pw) {
-    const { data, error } = await sb.auth.signUp({ email: x.email, password: pw, options: { data: { full_name: x.name, registered: kind }, emailRedirectTo: location.origin + location.pathname } });
-    if (error) throw new Error(/registered|already/i.test(error.message) ? 'This email already has a login. Use "Forgot password" on the sign-in page.' : error.message);
-    const r = await sb.rpc('register_request', { p_kind: kind, p_data: x });
-    if (r.error) throw new Error(clean(r.error.message));
+    // weak mobile internet: try again by itself; if an earlier try did reach the server, carry on with that login
+    const net = (e) => /fetch|network|load failed|timed? ?out/i.test(String((e && e.message) || e));
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    let data = null, error = null, netFail = false;
+    for (let i = 0; i < 3; i++) {
+      try { ({ data, error } = await sb.auth.signUp({ email: x.email, password: pw, options: { data: { full_name: x.name, registered: kind }, emailRedirectTo: location.origin + location.pathname } })); }
+      catch (e) { error = e; }
+      if (error && (net(error) || error.status === 0 || error.name === 'AuthRetryableFetchError')) { netFail = true; await wait(2000 * (i + 1)); continue; }
+      break;
+    }
+    // "already registered" after a lost answer (or a second press of Send): the server-side step below decides; it refuses staff who already have logins
+    if (error && /registered|already/i.test(error.message || '')) error = null;
+    if (error) {
+      if (net(error) || error.status === 0 || error.name === 'AuthRetryableFetchError') throw new Error('The internet connection did not reach the server. Check mobile data or Wi-Fi and press "Send registration" again. Your details are still filled in.');
+      throw new Error(/registered|already/i.test(error.message) ? 'This email already has a login. Use "Forgot password" on the sign-in page.' : error.message);
+    }
+    let r = null;
+    for (let i = 0; i < 3; i++) { r = await sb.rpc('register_request', { p_kind: kind, p_data: x }).catch((e) => ({ error: e })); if (r.error && net(r.error)) { await wait(2000 * (i + 1)); continue; } break; }
+    if (r.error && /already has a login|not found/i.test(r.error.message || '')) throw new Error('This email already has a login. Use "Forgot password" on the sign-in page.');
+    if (r.error) throw new Error(net(r.error) ? 'Your login was made, but the details did not reach the server because the internet dropped. Press "Send registration" again.' : clean(r.error.message));
     if (data && data.session) await sb.auth.signOut();
     return true;
   };

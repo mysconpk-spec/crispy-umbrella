@@ -5403,6 +5403,11 @@ PAGES.forEach(p=>{if(p[0]==='groups')p[1]='MYSapp'});
 function cgRoomOf(id){return String(id).startsWith('dm:')?id:'cg:'+id}
 function cgIsDm(id){return String(id).startsWith('dm:')}
 cgMsgs=function(id){return cgLive()?LIVE.groups.msgs(id):cgDemo().msgs.filter(m=>m.room===cgRoomOf(id))};
+function cgOnlinePeople(){try{return cgPeople().filter(p=>p.online)}catch(e){return[]}}
+function cgOnlineN(){return cgOnlinePeople().length}
+function cgOnlineList(q){const l=cgOnlinePeople().filter(p=>!q||String(p.name||'').toLowerCase().includes(q)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  if(!l.length)return`<div class="wa-empty">${q?'Nobody online with that name.':'Nobody else is online right now.'}</div>`;
+  return l.map(p=>`<button class="wa-it" onclick="cgDm('${esc(p.uid)}')"><span style="position:relative;flex:none">${cgAv(p.name,'dm')}<span style="position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:var(--good);border:2px solid var(--panel,#fff)"></span></span><span class="wa-mid"><span class="wa-row"><span class="wa-nm">${esc(p.name||'')}</span><span class="wa-tm" style="color:var(--good)">Online</span></span><span class="wa-row"><span class="wa-pv">${esc(((p.roles||[]).map(r=>typeof ROLE!=='undefined'&&ROLE[r]?ROLE[r]:r)).join(', ')||'Tap to chat')}</span></span></span></button>`).join('')}
 function cgPeople(){const mi=cgMe();if(['VN','CT'].includes(role()))return[];const l=cgLive()?(LIVE.groups.staff()||[]):S.users.map(u=>({uid:u.id,name:u.name,roles:u.roles,online:true}));return l.filter(p=>p.uid!==mi&&!(p.roles||[]).some(r=>['VN','CT'].includes(r)))}
 function cgDmOther(id){return id.slice(3).split(/[|:]/).find(x=>x!==cgMe())||''}
 function cgDmName(id){const o=cgDmOther(id),p=cgPeople().find(x=>x.uid===o);if(p)return p.name;const m=cgMsgs(id).find(x=>x.from===o);return m?m.fromName:'Chat'}
@@ -5433,8 +5438,8 @@ window.p_groups=function(){const ce=role()==='CEO',f=S.ui.cgF||'all',q=(S.ui.cgQ
     <button onclick="S.ui.cgMenu=0;cgToMenu()">☰ MYSCON menu</button>${typeof window.appRefresh==='function'?`<button onclick="S.ui.cgMenu=0;appRefresh()">⟳ Refresh: latest version and data</button>`:''}${typeof window.signOut==='function'&&window.LIVE&&LIVE.uid?`<button onclick="S.ui.cgMenu=0;signOut()">🚪 Sign out</button>`:''}</div>`:'';
   const side=`<aside class="wa-list"><div class="wa-top">${typeof modeSwitchHTML==='function'?modeSwitchHTML():''}<b>${S.ui.cgTab==='updates'?'Updates':'MYSapp'}</b><button class="wa-ib" onclick="S.ui.cgMenu=!S.ui.cgMenu;render()" aria-label="More">⋮</button></div>${menu}
    ${cgPushNote()}${S.ui.cgTab==='updates'?cgUpdates():`<input class="wa-search" placeholder="Search" aria-label="Search chats" value="${esc(S.ui.cgQ||'')}" oninput="S.ui.cgQ=this.value;render();const i=document.querySelector('.wa-search');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
-   <div class="wa-filt">${[['all','All'],['unread','Unread'],['groups','Groups']].map(([k,l])=>`<button class="${f===k?'on':''}" onclick="setUi('cgF','${k}')">${l}</button>`).join('')}</div>
-   <div class="wa-items">${items||`<div class="wa-empty">${all.length?'Nothing here.':ce?'No chats yet. Press + to start a chat or make a group.':'No chats yet. Press + to message a colleague. Admin / CEO adds you to groups.'}</div>`}</div>
+   <div class="wa-filt">${[['all','All'],['unread','Unread'],['groups','Groups'],['online','Online'+(cgOnlineN()?' · '+cgOnlineN():'')]].map(([k,l])=>`<button class="${f===k?'on':''}" onclick="setUi('cgF','${k}')">${l}</button>`).join('')}</div>
+   <div class="wa-items">${f==='online'?cgOnlineList(q):items||`<div class="wa-empty">${all.length?'Nothing here.':ce?'No chats yet. Press + to start a chat or make a group.':'No chats yet. Press + to message a colleague. Admin / CEO adds you to groups.'}</div>`}</div>
    ${['VN','CT'].includes(role())&&!ce?'':`<button class="wa-fab" onclick="${ce?'cgFab()':'cgNewChat()'}" aria-label="New chat" title="New chat">+</button>`}`}
    <nav class="wa-nav" aria-label="MYSapp"><button class="${S.ui.cgTab!=='updates'?'on':''}" onclick="S.ui.cgTab='chats';render()"><span class="wa-ni">💬${all.reduce((n,c)=>n+c.unread,0)?`<i>${all.reduce((n,c)=>n+c.unread,0)}</i>`:''}</span>Chats</button>
     <button class="${S.ui.cgTab==='updates'?'on':''}" onclick="S.ui.cgTab='updates';render()"><span class="wa-ni">🏗️</span>Updates</button>
@@ -6378,7 +6383,7 @@ window.p_dupchk=function(){if(role()!=='CEO')return'<div class="note">Only Admin
   const modalOn=()=>{const m=document.getElementById('modalRoot');return !!(m&&m.children.length)};
   const need=()=>{try{return modalOn()||!!S.ui.cgRoom||S.ui.page!=='groups'}catch(e){return false}};
   const ours=()=>!!(history.state&&history.state.myscon);
-  function sync(){if(busy)return;if(need()){if(!ours())history.pushState({myscon:1},'')}else if(ours()){skip++;history.back()}}
+  function sync(){if(busy||skip)return;if(need()){if(!ours())history.pushState({myscon:1},'')}else if(ours()){skip++;history.back()}}
   window.addEventListener('popstate',()=>{if(skip){skip--;return}busy=1;
     try{if(modalOn())closeModal();else if(S.ui.cgRoom){S.ui.cgRoom='';render()}else if(S.ui.page!=='groups')cgGoChats()}catch(e){}
     busy=0;setTimeout(sync,0)});

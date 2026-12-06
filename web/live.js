@@ -804,7 +804,7 @@
     const { data } = await sb.from('chat_messages').select('*').order('ts', { ascending: false }).limit(800);
     chatMsgs = (data || []).reverse().map(toMsg);
     const pres = sb.channel('myscon-online', { config: { presence: { key: L.uid } } });
-    pres.on('presence', { event: 'sync' }, () => { online.clear(); Object.keys(pres.presenceState()).forEach((k) => online.add(k)); if (['chat', 'dashboard'].includes(S.ui.page)) refreshView(false); })
+    pres.on('presence', { event: 'sync' }, () => { online.clear(); Object.keys(pres.presenceState()).forEach((k) => online.add(k)); if (['chat', 'dashboard'].includes(S.ui.page) || (S.ui.page === 'groups' && !S.ui.cgRoom)) refreshView(false); })
       .subscribe((st) => { if (st === 'SUBSCRIBED') pres.track({ uid: L.uid, at: Date.now() }); });
     sb.channel('myscon-chat').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (p) => {
       const m = toMsg(p.new); if (chatMsgs.some((x) => x.id === m.id)) return; chatMsgs = chatMsgs.filter((x) => !(x.tmp && x.room === m.room && x.text === m.text && x.from === m.from)); chatMsgs.push(m);

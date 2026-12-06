@@ -5427,7 +5427,7 @@ window.p_groups=function(){const ce=role()==='CEO',f=S.ui.cgF||'all',q=(S.ui.cgQ
   const list=all.filter(c=>(f==='all'||(f==='unread'&&c.unread)||(f==='groups'&&c.kind!=='dm'))&&(!q||c.name.toLowerCase().includes(q)));
   const muted=c=>cgPushLive()?LIVE.push.muted(cgRoomOf(c.id)):!!(S.ui.cgMute||{})[c.id];
   const items=list.map(c=>{const l=c.last;return`<button class="wa-it ${c.id===id?'on':''}" onclick="cgOpen('${c.id}')">${cgAv(c.name,c.kind)}<span class="wa-mid"><span class="wa-row"><span class="wa-nm">${esc(c.name)}${c.g&&c.g.active===false?' · closed':''}</span><span class="wa-tm ${c.unread?'new':''}">${l?cgWhen(l.ts):''}</span></span>
-    <span class="wa-row"><span class="wa-pv">${l?((typeof cgMine==='function'?cgMine(l,cgMe()):l.from===cgMe())&&l.kind!=='sys'&&!(l.meta&&l.meta.imported)?'<span class="wa-tick">✓</span> ':'')+esc((c.kind!=='dm'&&l.kind!=='sys'&&!(typeof cgMine==='function'?cgMine(l,cgMe()):l.from===cgMe())?(l.fromName||'').split(' ')[0]+': ':'')+cgPreview(l)):esc(c.kind==='dm'?'Say hello':'No messages yet')}</span>${muted(c)?'<span title="Muted">🔕</span>':''}${c.unread?`<span class="wa-bd">${c.unread}</span>`:''}</span></span></button>`}).join('');
+    <span class="wa-row"><span class="wa-pv">${l?((typeof cgMine==='function'?cgMine(l,cgMe()):l.from===cgMe())&&l.kind!=='sys'&&!(l.meta&&l.meta.imported)?cgTicks(l,c.id)+' ':'')+esc((c.kind!=='dm'&&l.kind!=='sys'&&!(typeof cgMine==='function'?cgMine(l,cgMe()):l.from===cgMe())?(l.fromName||'').split(' ')[0]+': ':'')+cgPreview(l)):esc(c.kind==='dm'?'Say hello':'No messages yet')}</span>${muted(c)?'<span title="Muted">🔕</span>':''}${c.unread?`<span class="wa-bd">${c.unread}</span>`:''}</span></span></button>`}).join('');
   const menu=S.ui.cgMenu?`<div class="wa-menu" role="menu">${ce?`<button onclick="S.ui.cgMenu=0;cgEdit()">👥 New group</button>`:''}${['VN','CT'].includes(role())?'':`<button onclick="S.ui.cgMenu=0;cgNewChat()">💬 New chat</button>`}
     ${cgPushLive()&&LIVE.push.state()==='granted'?`<button onclick="S.ui.cgMenu=0;cgPushTest()">🔔 Send a test notification</button>`:''}
     <button onclick="S.ui.cgMenu=0;cgToMenu()">☰ MYSCON menu</button>${typeof window.appRefresh==='function'?`<button onclick="S.ui.cgMenu=0;appRefresh()">⟳ Refresh: latest version and data</button>`:''}${typeof window.signOut==='function'&&window.LIVE&&LIVE.uid?`<button onclick="S.ui.cgMenu=0;signOut()">🚪 Sign out</button>`:''}</div>`:'';
@@ -5542,7 +5542,7 @@ function cgRecips(id){const mi=cgMe();if(cgIsDm(id))return[cgDmOther(id)];const 
 function cgReadsOf(id){if(cgLive())return LIVE.groups.reads?LIVE.groups.reads(cgRoomOf(id)):{};const d=cgDemo();d.reads=d.reads||{};return d.reads[cgRoomOf(id)]||{}}
 function cgState(m,id){const rs=cgReadsOf(id),who=cgRecips(id);if(!who.length)return'sent';const n=+m.id;
   if(who.every(u=>(rs[u]||{}).d>=n))return'read';if(who.every(u=>(rs[u]||{}).g>=n))return'got';return'sent'}
-function cgTicks(m){const st=cgState(m,S.ui.cgRoom);return st==='read'?'<span class="wa-tick read" title="Read">✓✓</span>':st==='got'?'<span class="wa-tick" title="Delivered">✓✓</span>':'<span class="wa-tick" title="Sent">✓</span>'}
+function cgTicks(m,id){const st=cgState(m,id||S.ui.cgRoom);return st==='read'?'<span class="wa-tick read" title="Read">✓✓</span>':st==='got'?'<span class="wa-tick" title="Delivered">✓✓</span>':'<span class="wa-tick" title="Sent">✓</span>'}
 function cgMsgInfo(mid){const id=S.ui.cgRoom,m=cgMsgs(id).find(x=>String(x.id)===String(mid));if(!m)return;const rs=cgReadsOf(id),n=+m.id;
   const name=u=>{const mem=cgMembers(id).find(p=>p.uid===u);if(mem)return mem.name;const p=cgPeople().find(p=>p.uid===u);return p?p.name:(cgIsDm(id)?cgDmName(id):'Member')};
   const who=cgRecips(id),read=who.filter(u=>(rs[u]||{}).d>=n),got=who.filter(u=>(rs[u]||{}).g>=n&&!((rs[u]||{}).d>=n)),not=who.filter(u=>!((rs[u]||{}).g>=n));
@@ -5644,7 +5644,7 @@ const cgMarkRead172=cgMarkRead;cgMarkRead=function(id){cgMarkRead172(id);try{if(
 function cgMine(m,mi){return m&&m.meta&&m.meta.imported?(!!m.meta.waUid&&m.meta.waUid===mi):m.from===mi}
 function cgWho(m){return m&&m.meta&&m.meta.imported?'wa:'+(m.meta.waFrom||''):m.from}
 const cgMsgs174=cgMsgs;cgMsgs=function(id){return cgMsgs174(id).slice().sort((a,b)=>(a.ts-b.ts)||((+a.id||0)-(+b.id||0)))};
-const cgTicks174=cgTicks;cgTicks=function(m){return m&&m.meta&&m.meta.imported?'':cgTicks174(m)};
+const cgTicks174=cgTicks;cgTicks=function(m,id){return m&&m.meta&&m.meta.imported?'':cgTicks174(m,id)};
 
 /* ---- reading the export ---- */
 async function cgUnzip(buf){const u8=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
@@ -6372,6 +6372,19 @@ window.p_dupchk=function(){if(role()!=='CEO')return'<div class="note">Only Admin
   const i=h.indexOf('</div></div>');return i>0&&h.indexOf('class="pagehead"')>=0?h.slice(0,i+12)+row+h.slice(i+12):row+h};window.p_directory=f;try{pDir=f}catch(e){}})();
 // the Finance approvals stay in Finance → Books, not on the Directory pages
 (function(){const w0=myWaiting;myWaiting=function(){const w=w0.apply(this,arguments);return['ledgers','dupchk','directory'].includes(S.ui.page)?w.filter(x=>!['book entries to approve','bank lines to book','Google Sheet changes'].includes(x[1])):w}})();
+
+/* ---- phone Back button, like WhatsApp: open chat → chat list; a pop-up → closes; ERP screen → Chats; chat list → leaves ---- */
+(function(){let skip=0,busy=0;
+  const modalOn=()=>{const m=document.getElementById('modalRoot');return !!(m&&m.children.length)};
+  const need=()=>{try{return modalOn()||!!S.ui.cgRoom||S.ui.page!=='groups'}catch(e){return false}};
+  const ours=()=>!!(history.state&&history.state.myscon);
+  function sync(){if(busy)return;if(need()){if(!ours())history.pushState({myscon:1},'')}else if(ours()){skip++;history.back()}}
+  window.addEventListener('popstate',()=>{if(skip){skip--;return}busy=1;
+    try{if(modalOn())closeModal();else if(S.ui.cgRoom){S.ui.cgRoom='';render()}else if(S.ui.page!=='groups')cgGoChats()}catch(e){}
+    busy=0;setTimeout(sync,0)});
+  const r0=render;window.render=render=function(){const out=r0.apply(this,arguments);setTimeout(sync,0);return out};
+  const hook=()=>{const m=document.getElementById('modalRoot');if(m)new MutationObserver(()=>setTimeout(sync,0)).observe(m,{childList:true});else setTimeout(hook,300)};hook();
+})();
 
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){

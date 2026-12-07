@@ -324,6 +324,9 @@ Deno.serve(async (req) => {
     const links: { id: string; fp: string }[] = []; const add: any[] = [];
     const same = (a: string, b: string) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
     let relinked = 0;
+    // most of the sheet reported changed at once (columns inserted, moved or shifted): link by bank, date and amount only,
+    // change nothing in MYSCON and send nothing to review; one alert tells Admin / CEO to check the sheet
+    const mass = gone.length > 2000;
     for (const l of fresh) {
       const bank = bankFor.get(l)!;
       if (l.fp && linkedFp.has(l.fp)) continue;   // already in MYSCON (a repeat of an earlier part)
@@ -334,7 +337,8 @@ Deno.serve(async (req) => {
       if (ed) {
         paired.add(ed.id);
         // only the fingerprint changed (for example a column was added to the sheet): relink quietly, nothing to review
-        if (sameAmt === ed && same(ed.data.head, l.head) && [cleanParty(l).party, l.party, l.title].some((x) => same(ed.data.partyName, x))) { if (l.fp) { links.push({ id: ed.id, fp: l.fp }); linkedFp.add(l.fp); } relinked++; continue; }
+        if (mass && sameAmt !== ed) continue;
+        if (sameAmt === ed && (mass || same(ed.data.head, l.head)) && (mass || [cleanParty(l).party, l.party, l.title].some((x) => same(ed.data.partyName, x)))) { if (l.fp) { links.push({ id: ed.id, fp: l.fp }); linkedFp.add(l.fp); } relinked++; continue; }
         review.push({ id: 'SCC-' + ed.id, kind: 'changed', line: ed.id, oldFp: ed.data.rowHash, newFp: l.fp, old: summary(ed.data), new: lineSum(l, bank), status: 'Pending', ts: stamp, sheet: String(body.sheet || '').slice(0, 80) });
         continue;
       }
@@ -342,10 +346,16 @@ Deno.serve(async (req) => {
       if (f && f.length) { const r = f.shift(); if (l.fp) links.push({ id: r.id, fp: l.fp }); continue; }   // the same line is already in MYSCON (uploaded earlier): link it
       add.push(await buildLine(l, bank));
     }
-    if (body.last !== false) goneLines.filter((g) => !paired.has(g.id)).forEach((g) => review.push({ id: 'SCR-' + g.id, kind: 'removed', line: g.id, oldFp: g.data.rowHash, old: summary(g.data), status: 'Pending', ts: stamp, sheet: String(body.sheet || '').slice(0, 80) }));
+    if (body.last !== false && !mass) goneLines.filter((g) => !paired.has(g.id)).forEach((g) => review.push({ id: 'SCR-' + g.id, kind: 'removed', line: g.id, oldFp: g.data.rowHash, old: summary(g.data), status: 'Pending', ts: stamp, sheet: String(body.sheet || '').slice(0, 80) }));
     for (let i = 0; i < add.length; i += 500) { const { error: e } = await db.from('records').insert(add.slice(i, i + 500).map((d) => ({ coll: 'bankTx', id: d.id, project: d.project ?? null, data: d }))); if (e) return json({ error: e.message }, 500); }
     for (let i = 0; i < links.length; i += 500) { const { error: e } = await db.rpc('bank_link_rows', { pairs: links.slice(i, i + 500) }); if (e) return json({ error: e.message }, 500); }
     totals.added = add.length; totals.linked = links.length; totals.relinked = relinked;
+    if (mass) {
+      totals.mass = true;
+      const aid = 'AL-SM-' + new Date().toISOString().slice(0, 10);   // one alert a day, not one per batch
+      await db.from('records').upsert({ coll: 'alerts', id: aid, project: null, data: { id: aid, ts: stamp, to: ['CEO'], read: [],
+        text: 'Almost every row of the Google Sheet "' + String(body.sheet || '').slice(0, 60) + '" changed at once. In several rows the values have moved to other columns (for example the Head is empty and its name is in the Party column), which happens when cells are inserted into part of the sheet. MYSCON linked the rows by bank, date and amount and changed nothing. Please check the sheet columns.' } }, { onConflict: 'coll,id' });
+    }
     await finishReview();
     await pairInter();
     await saveHeads();

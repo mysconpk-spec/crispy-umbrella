@@ -2207,7 +2207,7 @@ function cnicPick(inp,k){const f=inp.files[0];if(!f)return;const rd=new FileRead
 
 /* ============ V6 · people photos (registration and ID cards) ============ */
 const PHOTO_TYPES=['Employee','Labour','Contractor Labour','Contractor'];
-function photoSrc(p){return window.LIVE&&LIVE.photoUrl?LIVE.photoUrl(p):p}
+function photoSrc(p){if(typeof p==='string'&&p.startsWith('sb:'))return window.LIVE&&LIVE.billUrl?LIVE.billUrl(p):'';return window.LIVE&&LIVE.photoUrl?LIVE.photoUrl(p):p}
 function photoBlock(d){const cur=S.ui.regPhoto||d.photo;return`<div class="row" style="gap:14px;align-items:center"><div style="width:96px;height:96px;border-radius:6px;border:1px solid var(--line);background:var(--sunk);overflow:hidden;display:flex;align-items:center;justify-content:center">${cur?`<img id="rgPhotoPrev" src="${photoSrc(cur)}" alt="Photo" style="width:100%;height:100%;object-fit:cover">`:'<span class="muted" id="rgPhotoPrev" style="font-size:12px;text-align:center">No photo</span>'}</div>
   <div class="f"><label for="rgPhoto">Photo for the ID card (face clearly visible, plain background)</label><input id="rgPhoto" type="file" accept="image/*" capture="user" onchange="regPhoto(this)"></div></div>`}
 function regPhoto(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const img=new Image();img.onload=()=>{const w=img.naturalWidth,h=img.naturalHeight;
@@ -4814,7 +4814,10 @@ function billView(id){const x=(S.billIn||[]).find(y=>y.id===id);if(!x)return;con
   modal(`<h3>${esc(x.id)} · ${esc(x.vendor?who(x.vendor).name:x.vendorName||'')}</h3>${x.mime==='application/pdf'?`<div class="row"><button class="btn" onclick="openBillFile('${id}')">Open the PDF</button></div>`:`<img src="${photoSrc(x.bill)}" alt="Bill" style="max-width:100%;max-height:70vh">`}
   ${(f.items||[]).length?`<div class="tw"><table><tbody>${f.items.map(i=>`<tr><td>${esc(i.name||'')}</td><td class="n">${i.qty??''} ${esc(i.unit||'')}</td><td class="n">${i.rate?num(i.rate):''}</td><td class="n">${i.amount?num(i.amount):''}</td></tr>`).join('')}</tbody></table></div>`:''}${f.notes?`<div class="muted">AI note: ${esc(f.notes)}</div>`:''}${x.caption?`<div class="muted">Caption: ${esc(x.caption)}</div>`:''}
   <div class="row"><button class="btn" onclick="closeModal()">Close</button></div>`)}
-function openBillFile(id){const x=(S.billIn||[]).find(y=>y.id===id);const u=photoSrc(x.bill);if(u)window.open(u,'_blank')}
+async function openBillFile(id){const x=(S.billIn||[]).find(y=>y.id===id);if(!x||!x.bill)return toast('This bill has no file.','bad');
+  if(!(window.LIVE&&LIVE.fileLink)){const u=photoSrc(x.bill);if(u)window.open(u,'_blank');return}
+  const w=window.open('','_blank');   // opened at the tap, so the phone does not block it; the file is put in once its link is ready
+  try{const u=await LIVE.fileLink(x.bill);if(w&&!w.closed)w.location.href=u;else location.href=u}catch(e){if(w)w.close();toast('Could not open the file: '+e.message,'bad')}}
 function billPostOpen(id){if(!BILL_POST.includes(role()))return;const x=S.billIn.find(y=>y.id===id);S.ui.bp={id,vendor:x.vendor||billVendor({vendor_name:x.vendorName,vendor_ntn:(x.ai||{}).vendor_ntn,vendor_phone:(x.ai||{}).vendor_phone}),project:x.project||'',billNo:x.billNo||'',date:x.date||TODAY,total:+x.total||0,po:x.po||''};if(!S.ui.bp.po)S.ui.bp.po=billPO(S.ui.bp);billPostForm()}
 function billPostForm(){const b=S.ui.bp,x=S.billIn.find(y=>y.id===b.id);const vs=S.dir.filter(d=>!d.merged&&(isK(d,'Vendor')||isK(d,'Contractor'))).sort((a,c)=>a.name<c.name?-1:1);const pos=(S.pos||[]).filter(o=>o.vendor===b.vendor);const dup=billDup(Object.assign({},b,{vendorName:x.vendorName}),x.id);
   modal(`<h3>Post ${esc(x.id)} as a vendor bill</h3>${dup?`<div class="note bad">${esc(dup)}</div>`:''}<div class="muted">It becomes a bill owed to the vendor (Suppliers payable), with the photo attached, and appears in the books for approval.</div>

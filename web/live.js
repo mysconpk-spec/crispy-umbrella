@@ -766,6 +766,16 @@
     return BLANK;
   };
 
+  // a fresh link to a stored file (bills "sb:", others "st:bucket/…"), waited for — used by "Open the PDF"
+  L.fileLink = async function (ref) {
+    let bucket, path;
+    if (ref.startsWith('sb:')) { bucket = 'bills'; path = ref.slice(3); }
+    else if (ref.startsWith('st:')) { const full = ref.slice(3); bucket = full.split('/')[0]; path = full.slice(bucket.length + 1); }
+    else return ref;
+    const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, 3600);
+    if (error || !data) throw new Error(clean((error && error.message) || 'no link'));
+    return data.signedUrl;
+  };
   /* reading the total off a bill photo (runs on the phone) */
   function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
   function pickTotal(t) {

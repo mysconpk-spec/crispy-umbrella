@@ -377,6 +377,7 @@
     }
     const roles = prof.roles && prof.roles.length ? prof.roles : [prof.role];
     Object.assign(L, { ledgers: !!prof.ledgers, uid: session.user.id, name: prof.full_name, code: prof.code, role: roles[0], roles, vendor: prof.vendor_id, contractor: prof.contractor_id, emp: prof.emp_id, loginId: prof.login_id, email: session.user.email });
+    setTimeout(() => { try { loadSeqs(); } catch (e) {} }, 0);
     L.cacheKey = accessKey(prof);
     let quick = false;
     if (fast && !roles.includes('CT') && !/[?&](g|page)=/.test(location.search) && (window.MYSAPP || (() => { try { return typeof cgHomeWanted === 'function' && cgHomeWanted(); } catch (e) { return false; } })())) {
@@ -554,10 +555,19 @@
       ARR.forEach((c) => (S[c] || []).forEach((o) => {
         if (o && typeof o.id === 'string' && o.id.startsWith(pre)) { const n = parseInt(o.id.slice(pre.length), 10); if (n > mx) mx = n; }
       }));
+      // numbers already used on the server under this code, also on projects this login cannot see
+      if (seqCode !== L.code) loadSeqs(); else mx = Math.max(mx, +seqs[pre] || 0);
       counters[pre] = mx;
     }
     return pre + String(++counters[pre]).padStart(4, '0');
   };
+  let seqs = {}, seqCode = null, seqBusy = false;
+  async function loadSeqs() {
+    if (!L.code || seqBusy) return; seqBusy = true; const c = L.code;
+    try { const { data, error } = await sb.rpc('id_seqs', { p_code: c }); if (!error && data && L.code === c) { seqs = data; seqCode = c; counters = {}; } } catch (e) {}
+    seqBusy = false;
+  }
+  L.loadSeqs = loadSeqs;
   window.notify = function (to, text, key) {
     const id = key ? 'AL-' + key : nid('AL');
     if (S.alerts.some((a) => a.id === id)) return false;
@@ -683,7 +693,7 @@
       byColl[c].forEach((id) => apply(c, id, got[id] || null));
     }
     S.appr = await loadAppr();
-    counters = {};
+    counters = {}; seqCode = null; await loadSeqs();
     render();
   }
   function apply(c, id, d) {

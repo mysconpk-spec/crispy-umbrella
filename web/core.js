@@ -4374,13 +4374,13 @@ const REG_F={
  Contractor:[['name','Name or firm name',1],['person','Contact person (if a firm)',0],['uid','CNIC or NTN',1],['contact','Mobile',1,'0300-1234567'],['email','Email (for password recovery)',1,'','email'],['address','Address',1],['city','City',1],
   ['trade','Trade(s)',1,'e.g. civil works, plaster, tiles, electrical, plumbing, steel fixing'],['team','Usual team size',0,'','number'],['pec','PEC licence no., if any',0],['experience','Past projects / experience',0,'','area'],['bank','Bank name',0],['accTitle','Account title',0],['iban','Bank account / IBAN',0]]};
 function regStart(){if(typeof S==='undefined'||!S||!S.ui)S=Object.assign(S||{},{ui:{tab:{}},seq:{},set:{},dir:[],users:[],projects:[]});modal(`<h3>Register with MYSCON Group</h3><div class="muted">Who are you?</div><div class="list" style="gap:8px;margin-top:8px">${REG_KINDS.map(([k,l,d])=>`<button class="btn" style="text-align:left;padding:12px 14px;display:block;width:100%" onclick="regForm('${k}')"><b>${l}</b><div class="muted" style="font-size:12px;font-weight:400">${d}</div></button>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn" onclick="closeModal()">Cancel</button></div>`)}
-function regField([k,l,req,ph,ty]){const id='rg_'+k,st=`${req?' required':''}`;
+function regSelfField([k,l,req,ph,ty]){const id='rg_'+k,st=`${req?' required':''}`;
   if(ty==='area')return`<div class="f" style="grid-column:1/-1"><label for="${id}">${l}</label><textarea id="${id}" rows="2"${st}></textarea></div>`;
   if(ty==='biz')return`<div class="f"><label for="${id}">${l}${req?' *':''}</label><select id="${id}">${(typeof bizList==='function'?bizList():[{id:'MYS',name:'MYSCON (Pvt) Ltd'}]).filter(b=>b.id!=='MPR').map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>`;
   if(ty==='blood')return`<div class="f"><label for="${id}">${l}</label><select id="${id}"><option value="">—</option>${['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(x=>`<option>${x}</option>`).join('')}</select></div>`;
   return`<div class="f"><label for="${id}">${l}${req?' *':''}</label><input id="${id}" type="${ty||'text'}" placeholder="${esc(ph||'')}"${st}${k==='email'?' autocomplete="email"':''}></div>`}
 function regForm(kind){S.ui=S.ui||{};S.ui.regKind=kind;modal(`<h3>${esc(REG_KINDS.find(x=>x[0]===kind)[1])} registration</h3><div class="muted">Fields marked * are required. Admin / CEO check your details before your login works.</div>
-  <div class="form">${REG_F[kind].map(regField).join('')}
+  <div class="form">${REG_F[kind].map(regSelfField).join('')}
   <div class="f"><label for="rg_pw">Choose a password (8+ characters) *</label><input id="rg_pw" type="password" autocomplete="new-password"></div><div class="f"><label for="rg_pw2">Type it again *</label><input id="rg_pw2" type="password" autocomplete="new-password"></div></div>
   <div class="msg muted" id="rgMsg" role="status"></div>
   <div class="row"><button class="btn pri" onclick="regSubmit()">Send registration</button><button class="btn" onclick="regStart()">Back</button></div>`)}

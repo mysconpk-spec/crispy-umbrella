@@ -377,7 +377,7 @@
     }
     const roles = prof.roles && prof.roles.length ? prof.roles : [prof.role];
     Object.assign(L, { ledgers: !!prof.ledgers, uid: session.user.id, name: prof.full_name, code: prof.code, role: roles[0], roles, vendor: prof.vendor_id, contractor: prof.contractor_id, emp: prof.emp_id, loginId: prof.login_id, email: session.user.email });
-    setTimeout(() => { try { loadSeqs(); } catch (e) {} }, 0);
+    setTimeout(() => { try { loadSeqs(); loadDocSeqs(); } catch (e) {} }, 0);
     L.cacheKey = accessKey(prof);
     let quick = false;
     if (fast && !roles.includes('CT') && !/[?&](g|page)=/.test(location.search) && (window.MYSAPP || (() => { try { return typeof cgHomeWanted === 'function' && cgHomeWanted(); } catch (e) { return false; } })())) {
@@ -568,8 +568,18 @@
     seqBusy = false;
   }
   L.loadSeqs = loadSeqs;
+  // document numbers (AG-26-0001 …): continue from the highest number on the server and on this device, never reuse one
+  let dseqs = {}, dcount = {};
+  async function loadDocSeqs() { try { const { data, error } = await sb.rpc('doc_seqs'); if (!error && data) dseqs = data; } catch (e) {} }
+  window.docNo = function (prefix) {
+    const pre = prefix + '-' + TODAY.slice(2, 4) + '-';
+    let mx = Math.max(dcount[pre] || 0, +dseqs[pre] || 0);
+    ARR.forEach((c) => (S[c] || []).forEach((o) => { const n = o && typeof o.no === 'string' && o.no.startsWith(pre) ? parseInt(o.no.slice(pre.length), 10) : 0; if (n > mx) mx = n; }));
+    dcount[pre] = mx + 1; loadDocSeqs();
+    return pre + String(mx + 1).padStart(4, '0');
+  };
   window.notify = function (to, text, key) {
-    const id = key ? 'AL-' + key : nid('AL');
+    const id = key ? 'AL-' + key : 'AL-' + L.code + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);   // alerts others can't see never share a number
     if (S.alerts.some((a) => a.id === id)) return false;
     S.alerts.unshift({ id, ts: Date.now(), to, text, read: [] });
     return true;

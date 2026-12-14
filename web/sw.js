@@ -18,7 +18,26 @@ self.addEventListener('activate', (e) => {
 const clean = (r) => (r && r.redirected ? r.blob().then((b) => new Response(b, { status: 200, statusText: 'OK', headers: r.headers })) : r);
 const fromNet = (req, keep) => fetch(req).then((r) => { if (r.ok && keep) { const c = r.clone(); caches.open(keep).then((x) => x.put(req, c)); } return r; });
 self.addEventListener('fetch', (e) => {
-  const req = e.request; if (req.method !== 'GET') return;
+  const req = e.request;
+  // a file shared to MYSapp from another app (Android Share menu): keep it for the app, then open MYSapp to choose the chat
+  if (req.method === 'POST' && new URL(req.url).searchParams.has('share')) {
+    e.respondWith((async () => {
+      let n = 0;
+      try {
+        const fd = await req.formData(); const c = await caches.open('myscon-share');
+        for (const k of await c.keys()) await c.delete(k);
+        for (const f of fd.getAll('files')) {
+          if (!f || typeof f === 'string' || !f.size) continue;
+          await c.put('./__share/' + n, new Response(f, { headers: { 'Content-Type': f.type || 'application/octet-stream', 'X-Name': encodeURIComponent(f.name || 'file') } })); n++;
+        }
+        const txt = [fd.get('title'), fd.get('text'), fd.get('url')].filter((x) => x && typeof x === 'string').join(' ').trim();
+        if (txt) await c.put('./__share/text', new Response(txt));
+      } catch (x) {}
+      return Response.redirect('./mysapp.html?shared=' + n, 303);
+    })());
+    return;
+  }
+  if (req.method !== 'GET') return;
   const u = new URL(req.url);
   if (FONTS.test(req.url)) {   // the letters' style: kept once, then never waited for
     e.respondWith(caches.open('myscon-fonts').then((c) => c.match(req).then((hit) => hit || fetch(req).then((r) => { if (r.ok || r.type === 'opaque') c.put(req, r.clone()); return r; }))).catch(() => new Response('', { headers: { 'Content-Type': 'text/css' } })));

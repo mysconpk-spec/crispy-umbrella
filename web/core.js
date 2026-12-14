@@ -6394,6 +6394,39 @@ window.p_dupchk=function(){if(role()!=='CEO')return'<div class="note">Only Admin
   const hook=()=>{const m=document.getElementById('modalRoot');if(m)new MutationObserver(()=>setTimeout(sync,0)).observe(m,{childList:true});else setTimeout(hook,300)};hook();
 })();
 
+/* ---- a file shared to MYSapp from another app: choose the chat, then the usual "Send this as a bill?" step ---- */
+(function(){
+  if(!/[?&]shared=/.test(location.search))return;
+  let tries=0;
+  const ready=()=>{try{return typeof S!=='undefined'&&S.ui&&(!window.LIVE||LIVE.uid)&&typeof cgChats==='function'&&document.getElementById('modalRoot')}catch(e){return false}};
+  const go=async()=>{
+    if(!ready()){if(++tries<120)return setTimeout(go,500);return}
+    try{history.replaceState(history.state,'',location.pathname)}catch(e){}
+    let files=[],text='';
+    try{const c=await caches.open('myscon-share');
+      for(const r of await c.keys()){const res=await c.match(r);if(/\/__share\/text$/.test(r.url)){text=await res.text();continue}
+        const b=await res.blob();files.push(new File([b],decodeURIComponent(res.headers.get('X-Name')||'file'),{type:res.headers.get('Content-Type')||b.type}))}
+      for(const r of await c.keys())await c.delete(r)}catch(e){}
+    if(!files.length&&!text){toast('Nothing was received. Try sharing again.','bad');return}
+    window.cgShareQ={files,text};
+    if(S.ui.page!=='groups'&&typeof cgGoChats==='function')cgGoChats();
+    cgSharePick();
+  };
+  setTimeout(go,300);
+})();
+function cgSharePick(q){const Q=window.cgShareQ;if(!Q)return;q=String(q||'').toLowerCase();
+  const list=cgChats().filter(c=>!q||String(c.name||'').toLowerCase().includes(q)).sort((a,b)=>((b.last||{}).ts||0)-((a.last||{}).ts||0));
+  const what=Q.files.length?(Q.files.length===1?'📄 '+esc(Q.files[0].name):Q.files.length+' files'):'💬 '+esc(Q.text.slice(0,80));
+  modal(`<h3>Send to…</h3><p class="muted" style="margin:0 0 8px">${what}</p><input id="cgShQ" placeholder="Search chats" value="${esc(q)}" oninput="cgSharePick(this.value);setTimeout(()=>{const e=document.getElementById('cgShQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},0)" style="width:100%;margin-bottom:8px">
+    <div style="max-height:55vh;overflow:auto">${list.map(c=>`<button class="wa-it" style="width:100%" onclick="cgShareTo('${esc(c.id)}')">${cgAv(c.name,c.kind==='dm'?'dm':'g')}<span class="wa-mid"><span class="wa-row"><span class="wa-nm">${esc(c.name||'')}</span></span></span></button>`).join('')||'<div class="wa-empty">No chat with that name.</div>'}</div>
+    <div class="row" style="margin-top:8px"><button class="btn" onclick="window.cgShareQ=null;closeModal()">Cancel</button></div>`)}
+function cgShareTo(id){const Q=window.cgShareQ;if(!Q)return;closeModal();cgOpen(id);
+  if(Q.text){const t=document.getElementById('cgIn');if(t){t.value=Q.text;t.dispatchEvent(new Event('input'))}Q.text=''}
+  cgShareNext()}
+function cgShareNext(){const Q=window.cgShareQ;if(!Q||!Q.files.length){window.cgShareQ=null;return}
+  const f=Q.files.shift();setTimeout(()=>cgHandleFile(f,false),150);
+  if(Q.files.length){const wait=setInterval(()=>{const m=document.getElementById('modalRoot');if(m&&!m.children.length&&!S.ui.cgFile){clearInterval(wait);cgShareNext()}},700)}else window.cgShareQ=null}
+
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){
   try{const t=localStorage.getItem(KEY);S=t?JSON.parse(t):seed()}catch(e){S=seed()}

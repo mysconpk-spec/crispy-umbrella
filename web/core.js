@@ -5438,7 +5438,7 @@ window.p_groups=function(){const ce=role()==='CEO',f=S.ui.cgF||'all',q=(S.ui.cgQ
     <span class="wa-row"><span class="wa-pv">${l?((typeof cgMine==='function'?cgMine(l,cgMe()):l.from===cgMe())&&l.kind!=='sys'&&!(l.meta&&l.meta.imported)?cgTicks(l,c.id)+' ':'')+esc((c.kind!=='dm'&&l.kind!=='sys'&&!(typeof cgMine==='function'?cgMine(l,cgMe()):l.from===cgMe())?(l.fromName||'').split(' ')[0]+': ':'')+cgPreview(l)):esc(c.kind==='dm'?'Say hello':'No messages yet')}</span>${muted(c)?'<span title="Muted">🔕</span>':''}${c.unread?`<span class="wa-bd">${c.unread}</span>`:''}</span></span></button>`}).join('');
   const menu=S.ui.cgMenu?`<div class="wa-menu" role="menu">${ce?`<button onclick="S.ui.cgMenu=0;cgEdit()">👥 New group</button>`:''}${['VN','CT'].includes(role())?'':`<button onclick="S.ui.cgMenu=0;cgNewChat()">💬 New chat</button>`}
     ${cgPushLive()&&LIVE.push.state()==='granted'?`<button onclick="S.ui.cgMenu=0;cgPushTest()">🔔 Send a test notification</button>`:''}
-    <button onclick="S.ui.cgMenu=0;cgToMenu()">☰ MYSCON menu</button>${typeof window.appRefresh==='function'?`<button onclick="S.ui.cgMenu=0;appRefresh()">⟳ Refresh: latest version and data</button>`:''}${typeof window.signOut==='function'&&window.LIVE&&LIVE.uid?`<button onclick="S.ui.cgMenu=0;signOut()">🚪 Sign out</button>`:''}</div>`:'';
+    <button onclick="S.ui.cgMenu=0;cgIosShare()">📲 iPhone sharing</button><button onclick="S.ui.cgMenu=0;cgToMenu()">☰ MYSCON menu</button>${typeof window.appRefresh==='function'?`<button onclick="S.ui.cgMenu=0;appRefresh()">⟳ Refresh: latest version and data</button>`:''}${typeof window.signOut==='function'&&window.LIVE&&LIVE.uid?`<button onclick="S.ui.cgMenu=0;signOut()">🚪 Sign out</button>`:''}</div>`:'';
   const side=`<aside class="wa-list"><div class="wa-top">${typeof modeSwitchHTML==='function'?modeSwitchHTML():''}<b>${S.ui.cgTab==='updates'?'Updates':'MYSapp'}</b><button class="wa-ib" onclick="S.ui.cgMenu=!S.ui.cgMenu;render()" aria-label="More">⋮</button></div>${menu}
    ${cgPushNote()}${S.ui.cgTab==='updates'?cgUpdates():`<input class="wa-search" placeholder="Search" aria-label="Search chats" value="${esc(S.ui.cgQ||'')}" oninput="S.ui.cgQ=this.value;render();const i=document.querySelector('.wa-search');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
    <div class="wa-filt">${[['all','All'],['unread','Unread'],['groups','Groups'],['online','Online'+(cgOnlineN()?' · '+cgOnlineN():'')]].map(([k,l])=>`<button class="${f===k?'on':''}" onclick="setUi('cgF','${k}')">${l}</button>`).join('')}</div>
@@ -5634,7 +5634,7 @@ async function cgNotiCheck(){if(!cgPushLive()){modal(`<h3>Check notifications</h
   if(al.length)h+=`<details style="margin-top:6px"><summary>Sign-in on this phone (last events)</summary><div style="font-size:12px">${al.map(a=>`<div>${new Date(a.t).toLocaleString()} · ${esc(a.ev)}${a.online===false?' · offline':''}${a.more?' · '+esc(a.more):''}</div>`).join('')}</div></details>`;
   h+=`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="cgNotiCheck()">Check again</button><button class="btn pri" onclick="closeModal()">Close</button></div>`;
   modal(h)}
-(function(){const k='<label><input type="checkbox" ${cgHomeOn()?';const p0=window.p_groups;window.p_groups=function(){let h=p0();const a='<button onclick="S.ui.cgMenu=0;cgToMenu()">☰ MYSCON menu</button>';return h.replace(a,'<button onclick="S.ui.cgMenu=0;cgNotiCheck()">🔔 Check notifications</button>'+a)}})();
+(function(){const k='<label><input type="checkbox" ${cgHomeOn()?';const p0=window.p_groups;window.p_groups=function(){let h=p0();const a='<button onclick="S.ui.cgMenu=0;cgIosShare()">📲 iPhone sharing</button><button onclick="S.ui.cgMenu=0;cgToMenu()">☰ MYSCON menu</button>';return h.replace(a,'<button onclick="S.ui.cgMenu=0;cgNotiCheck()">🔔 Check notifications</button>'+a)}})();
 (function(){const s0=pSettings;pSettings=function(){return s0().replace('<button class="btn" onclick="cgPushTest()">Send me a test</button>','<button class="btn" onclick="cgNotiCheck()">Check notifications</button>')}})();
 
 /* ---- unread numbers clear at once: this chat, the menu, the top button, the app icon and the phone's notification tray ---- */
@@ -6426,6 +6426,47 @@ function cgShareTo(id){const Q=window.cgShareQ;if(!Q)return;closeModal();cgOpen(
 function cgShareNext(){const Q=window.cgShareQ;if(!Q||!Q.files.length){window.cgShareQ=null;return}
   const f=Q.files.shift();setTimeout(()=>cgHandleFile(f,false),150);
   if(Q.files.length){const wait=setInterval(()=>{const m=document.getElementById('modalRoot');if(m&&!m.children.length&&!S.ui.cgFile){clearInterval(wait);cgShareNext()}},700)}else window.cgShareQ=null}
+
+/* ---- iPhone: "Send to MYSapp" Shortcut (Apple lets web apps into the Share menu only this way) ---- */
+async function cgIosShare(newKey){
+  if(!(window.LIVE&&LIVE.shareKeyInfo)){toast('iPhone sharing works when signed in.','bad');return}
+  const info=await LIVE.shareKeyInfo().catch(()=>({})),link=S.set.iosShortcut||'',admin=['CEO','ADM'].includes(role()),url=LIVE.shareUrl;
+  const d=t=>t?new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  modal(`<h3>📲 iPhone sharing</h3>
+  <p class="muted" style="margin-top:0">On iPhone, bank receipts, bill PDFs and photos are shared to MYSapp with a Shortcut. (On Android, MYSapp is already in the Share menu.)</p>
+  <ol style="padding-left:20px;line-height:1.5">
+   <li><b>Install the Shortcut</b> (once). ${link?`<br><a class="btn" href="${esc(link)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:4px">Get “Send to MYSapp”</a>`:`<br><span class="muted">The Admin has not added the Shortcut link yet.</span>`}</li>
+   <li><b>Your MYSapp key.</b> When the Shortcut asks for it, paste it. Keep it private: anyone with it can send files into your MYSapp.
+    ${newKey?`<div class="row" style="margin-top:6px;gap:6px"><input id="iosKey" readonly value="${esc(newKey)}" style="flex:1;font-family:monospace;font-size:12px"><button class="btn primary" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('iosKey').value).then(()=>toast('Key copied.'));document.getElementById('iosKey').select()">Copy</button></div><p class="muted" style="font-size:12px;margin:4px 0 0">Shown only now. If you lose it, make a new one.</p>`
+      :`<div style="margin-top:6px">${info.has?`<span class="muted" style="font-size:13px">You have a key (made ${d(info.created)}${info.last_used?', last used '+d(info.last_used):''}).</span><br>`:''}<button class="btn primary" style="margin-top:4px" onclick="cgIosKey()">${info.has?'Make a new key':'Make my key'}</button>${info.has?` <button class="btn" onclick="cgIosRevoke()">Stop my key</button>`:''}</div>`}</li>
+   <li><b>Share.</b> In your bank app, Files, Photos or WhatsApp, tap <b>Share → Send to MYSapp</b>. Then open MYSapp: it asks which chat to send to.</li>
+  </ol>
+  ${admin?`<details style="margin-top:8px"><summary><b>Admin: the Shortcut link for staff</b></summary>
+   <label style="display:block;margin-top:8px">iCloud link of the “Send to MYSapp” Shortcut<input id="iosLink" value="${esc(link)}" placeholder="https://www.icloud.com/shortcuts/…" style="width:100%"></label>
+   <button class="btn primary" style="margin-top:6px" onclick="S.set.iosShortcut=document.getElementById('iosLink').value.trim();save();toast('Saved. Staff now see the link here.');cgIosShare()">Save link</button>
+   <p style="margin-top:10px"><b>Build it once on an iPhone</b> (Shortcuts app), then share its link:</p>
+   <ol style="padding-left:20px;font-size:13px;line-height:1.5">
+    <li>Tap <b>+</b>, name it <b>Send to MYSapp</b>. Tap the ⓘ (or the name) → turn on <b>Show in Share Sheet</b>; accept Images, PDFs, Files, Media, Text and URLs.</li>
+    <li>Add the action <b>Text</b> and type <code>KEY</code> in it.</li>
+    <li>Add <b>Repeat with Each</b> (item in <i>Shortcut Input</i>).</li>
+    <li>Inside it add <b>Get Contents of URL</b>: URL <code style="word-break:break-all">${esc(url)}</code>, Method <b>POST</b>, Headers: <code>x-mys-key</code> = the <i>Text</i> from step 2, Request Body <b>Form</b>, add a <b>File</b> field named <code>file</code> = <i>Repeat Item</i>.</li>
+    <li>Still inside, add <b>Show Notification</b> with <i>Contents of URL</i>. End Repeat.</li>
+    <li>Open the Shortcut's settings → <b>Setup / Import Questions</b> → add a question for the Text in step 2: “Paste your MYSapp key (MYSapp → ⋮ → iPhone sharing)”.</li>
+    <li><b>Share → Copy iCloud Link</b>, paste it above and Save.</li>
+   </ol></details>`:''}
+  <div class="row" style="margin-top:10px"><button class="btn" onclick="closeModal()">Close</button></div>`)}
+async function cgIosKey(){try{const k=await LIVE.shareKeyNew();cgIosShare(k)}catch(e){toast(e.message,'bad')}}
+async function cgIosRevoke(){if(!confirm('Stop your key? The Shortcut on your iPhone stops working until you paste a new key.'))return;try{await LIVE.shareKeyRevoke();toast('Key stopped.');cgIosShare()}catch(e){toast(e.message,'bad')}}
+// files sent from an iPhone wait in the person's MYSapp inbox: offer them when MYSapp opens or comes back to the front
+let cgInboxBusy=false;
+async function cgShareInboxCheck(){
+  try{if(cgInboxBusy||window.cgShareQ||!(window.LIVE&&LIVE.shareInbox&&LIVE.uid)||typeof S==='undefined'||!S.ui)return;
+    const m=document.getElementById('modalRoot');if(m&&m.children.length)return;
+    cgInboxBusy=true;const items=await LIVE.shareInbox();
+    if(items.length){window.cgShareQ={files:items.filter(x=>x.file).map(x=>x.file),text:items.filter(x=>x.text).map(x=>x.text).join('\n')};
+      if(S.ui.page!=='groups'&&typeof cgGoChats==='function')cgGoChats();cgSharePick()}}catch(e){}finally{cgInboxBusy=false}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(cgShareInboxCheck,800)});
+(function(){let n=0;const t=setInterval(()=>{if(window.LIVE&&LIVE.uid){clearInterval(t);setTimeout(cgShareInboxCheck,1500)}else if(++n>120)clearInterval(t)},500)})();
 
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){

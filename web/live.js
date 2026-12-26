@@ -568,6 +568,25 @@
     seqBusy = false;
   }
   L.loadSeqs = loadSeqs;
+  // iPhone "Send to MYSapp" Shortcut: the person's own key, and the files it left in their private inbox
+  L.shareKeyNew = async () => { const { data, error } = await sb.rpc('share_key_new'); if (error) throw new Error(clean(error.message)); return data; };
+  L.shareKeyInfo = async () => { const { data } = await sb.rpc('share_key_info'); return data || {}; };
+  L.shareKeyRevoke = async () => { const { error } = await sb.rpc('share_key_revoke'); if (error) throw new Error(clean(error.message)); };
+  L.shareUrl = (window.MYSCON_CONFIG && MYSCON_CONFIG.supabaseUrl ? MYSCON_CONFIG.supabaseUrl : '') + '/functions/v1/share-in';
+  L.shareInbox = async () => {
+    if (!L.uid) return [];
+    const { data, error } = await sb.from('share_items').select('*').order('created_at');
+    if (error || !data || !data.length) return [];
+    const out = [];
+    for (const it of data) {
+      try {
+        if (it.path) { const { data: b, error: e } = await sb.storage.from('share').download(it.path); if (e || !b) continue; out.push({ file: new File([b], it.name || 'file', { type: it.mime || b.type }) }); await sb.storage.from('share').remove([it.path]); }
+        else if (it.text) out.push({ text: it.text });
+        await sb.from('share_items').delete().eq('id', it.id);
+      } catch (e) {}
+    }
+    return out;
+  };
   // document numbers (AG-26-0001 …): continue from the highest number on the server and on this device, never reuse one
   let dseqs = {}, dcount = {};
   async function loadDocSeqs() { try { const { data, error } = await sb.rpc('doc_seqs'); if (!error && data) dseqs = data; } catch (e) {} }

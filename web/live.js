@@ -569,6 +569,7 @@
   }
   L.loadSeqs = loadSeqs;
   // iPhone "Send to MYSapp" Shortcut: the person's own key, and the files it left in their private inbox
+  L.adoption = async (days) => { const { data, error } = await sb.rpc('adoption_stats', { p_days: days || 7 }); if (error) throw new Error(clean(error.message)); return data || []; };
   L.shareKeyNew = async () => { const { data, error } = await sb.rpc('share_key_new'); if (error) throw new Error(clean(error.message)); return data; };
   L.shareKeyInfo = async () => { const { data } = await sb.rpc('share_key_info'); return data || {}; };
   L.shareKeyRevoke = async () => { const { error } = await sb.rpc('share_key_revoke'); if (error) throw new Error(clean(error.message)); };

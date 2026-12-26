@@ -5438,7 +5438,7 @@ window.p_groups=function(){const ce=role()==='CEO',f=S.ui.cgF||'all',q=(S.ui.cgQ
     <span class="wa-row"><span class="wa-pv">${l?((typeof cgMine==='function'?cgMine(l,cgMe()):l.from===cgMe())&&l.kind!=='sys'&&!(l.meta&&l.meta.imported)?cgTicks(l,c.id)+' ':'')+esc((c.kind!=='dm'&&l.kind!=='sys'&&!(typeof cgMine==='function'?cgMine(l,cgMe()):l.from===cgMe())?(l.fromName||'').split(' ')[0]+': ':'')+cgPreview(l)):esc(c.kind==='dm'?'Say hello':'No messages yet')}</span>${muted(c)?'<span title="Muted">🔕</span>':''}${c.unread?`<span class="wa-bd">${c.unread}</span>`:''}</span></span></button>`}).join('');
   const menu=S.ui.cgMenu?`<div class="wa-menu" role="menu">${ce?`<button onclick="S.ui.cgMenu=0;cgEdit()">👥 New group</button>`:''}${['VN','CT'].includes(role())?'':`<button onclick="S.ui.cgMenu=0;cgNewChat()">💬 New chat</button>`}
     ${cgPushLive()&&LIVE.push.state()==='granted'?`<button onclick="S.ui.cgMenu=0;cgPushTest()">🔔 Send a test notification</button>`:''}
-    <button onclick="S.ui.cgMenu=0;cgIosShare()">📲 iPhone sharing</button><button onclick="S.ui.cgMenu=0;cgToMenu()">☰ MYSCON menu</button>${typeof window.appRefresh==='function'?`<button onclick="S.ui.cgMenu=0;appRefresh()">⟳ Refresh: latest version and data</button>`:''}${typeof window.signOut==='function'&&window.LIVE&&LIVE.uid?`<button onclick="S.ui.cgMenu=0;signOut()">🚪 Sign out</button>`:''}</div>`:'';
+    ${['CEO','ADM','PD'].includes(role())?`<button onclick="S.ui.cgMenu=0;cgAdoption()">📊 Staff activity</button>`:''}<button onclick="S.ui.cgMenu=0;cgIosShare()">📲 iPhone sharing</button><button onclick="S.ui.cgMenu=0;cgToMenu()">☰ MYSCON menu</button>${typeof window.appRefresh==='function'?`<button onclick="S.ui.cgMenu=0;appRefresh()">⟳ Refresh: latest version and data</button>`:''}${typeof window.signOut==='function'&&window.LIVE&&LIVE.uid?`<button onclick="S.ui.cgMenu=0;signOut()">🚪 Sign out</button>`:''}</div>`:'';
   const side=`<aside class="wa-list"><div class="wa-top">${typeof modeSwitchHTML==='function'?modeSwitchHTML():''}<b>${S.ui.cgTab==='updates'?'Updates':'MYSapp'}</b><button class="wa-ib" onclick="S.ui.cgMenu=!S.ui.cgMenu;render()" aria-label="More">⋮</button></div>${menu}
    ${cgPushNote()}${S.ui.cgTab==='updates'?cgUpdates():`<input class="wa-search" placeholder="Search" aria-label="Search chats" value="${esc(S.ui.cgQ||'')}" oninput="S.ui.cgQ=this.value;render();const i=document.querySelector('.wa-search');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
    <div class="wa-filt">${[['all','All'],['unread','Unread'],['groups','Groups'],['online','Online'+(cgOnlineN()?' · '+cgOnlineN():'')]].map(([k,l])=>`<button class="${f===k?'on':''}" onclick="setUi('cgF','${k}')">${l}</button>`).join('')}</div>
@@ -6467,6 +6467,26 @@ async function cgShareInboxCheck(){
       if(S.ui.page!=='groups'&&typeof cgGoChats==='function')cgGoChats();cgSharePick()}}catch(e){}finally{cgInboxBusy=false}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(cgShareInboxCheck,800)});
 (function(){let n=0;const t=setInterval(()=>{if(window.LIVE&&LIVE.uid){clearInterval(t);setTimeout(cgShareInboxCheck,1500)}else if(++n>120)clearInterval(t)},500)})();
+
+/* ---- Staff activity: who is using MYSapp (CEO, Admin, PD) ---- */
+async function cgAdoption(days){days=days||+(S.ui.adDays||7);S.ui.adDays=days;
+  if(!(window.LIVE&&LIVE.adoption)){toast('Staff activity works when signed in.','bad');return}
+  modal('<h3>📊 Staff activity</h3><p class="muted">Loading…</p>');
+  let rows=[];try{rows=await LIVE.adoption(days)}catch(e){modal(`<h3>📊 Staff activity</h3><p class="bad">${esc(e.message)}</p><div class="row"><button class="btn" onclick="closeModal()">Close</button></div>`);return}
+  const now=Date.now(),ago=t=>{if(!t)return'never';const h=(now-new Date(t))/36e5;return h<1?'just now':h<24?Math.round(h)+' h ago':Math.round(h/24)+' d ago'};
+  const st=r=>{const t=r.last_seen?new Date(r.last_seen).getTime():0;if(!r.last_sign_in&&!t)return['Never signed in','#b91c1c'];if(!t||now-t>days*864e5)return['Not using','#c2410c'];if(now-t>2*864e5)return['Slipping','#a16207'];return['Active','#15803d']};
+  const groups={Active:0,Slipping:0,'Not using':0,'Never signed in':0};rows.forEach(r=>groups[st(r)[0]]++);
+  const rl=r=>(r.roles||[]).map(x=>typeof ROLE!=='undefined'&&ROLE[x]?ROLE[x]:x).join(', ');
+  modal(`<h3>📊 Staff activity</h3>
+  <div class="row" style="gap:6px;margin-bottom:8px">${[7,30].map(d=>`<button class="btn${d===days?' primary':''}" style="${d===days?'font-weight:700;outline:2px solid currentColor':''}" onclick="cgAdoption(${d})">Last ${d} days</button>`).join('')}</div>
+  <p style="margin:0 0 8px"><b>${groups.Active}</b> of ${rows.length} staff used MYSapp in the last 2 days · <span style="color:#a16207">${groups.Slipping} slipping</span> · <span style="color:#c2410c">${groups['Not using']} not using</span> · <span style="color:#b91c1c">${groups['Never signed in']} never signed in</span></p>
+  <div style="max-height:60vh;overflow:auto">${rows.map(r=>{const [s,c]=st(r);return`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line,#e5e7eb)"><div style="flex:1;min-width:0"><div><b>${esc(r.name||'')}</b> <span style="color:${c};font-weight:600;font-size:12px;white-space:nowrap">● ${s}</span></div><div class="muted" style="font-size:12px">${esc(rl(r))}</div><div style="font-size:12px;margin-top:2px">Seen ${ago(r.last_seen)} · 💬 ${r.msgs||0} · 🕘 ${r.att_days||0} · 🧾 ${r.bills||0} · 🔔 ${r.push?'on':'off'}</div></div>${s==='Active'?'':`<button class="btn" style="padding:4px 10px;flex:none" onclick="cgNudge('${esc(r.uid)}','${esc(String(r.name||'').split(' ')[0]).replace(/'/g,'')}','${s}')">Nudge</button>`}</div>`}).join('')}</div>
+  <p class="muted" style="font-size:12px">💬 messages · 🕘 days attendance was marked · 🧾 bills sent · 🔔 notifications switched on. “Nudge” opens a chat with a ready message.</p>
+  <div class="row"><button class="btn" onclick="closeModal()">Close</button></div>`)}
+function cgNudge(uid,first,s){closeModal();if(typeof cgDm!=='function')return;cgDm(uid);
+  const txt=s==='Never signed in'?`Assalam o Alaikum ${first}, please sign in to MYSapp today (myscon.pages.dev/mysapp). Your login is ready; ask your Site Admin if you need help. From now on bills, attendance and site updates go through MYSapp.`
+    :`Assalam o Alaikum ${first}, please use MYSapp daily: mark attendance from the HR button, and send bills and receipts here so they reach accounts and get paid quickly.`;
+  setTimeout(()=>{const t=document.getElementById('cgIn');if(t){t.value=txt;t.dispatchEvent(new Event('input'));t.focus()}},300)}
 
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){

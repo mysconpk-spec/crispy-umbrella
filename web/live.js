@@ -605,7 +605,7 @@
     return true;
   };
   window.myAlerts = function () {
-    return S.alerts.filter((a) => (a.to.includes(role()) || (L.vendor && a.to.includes('VN:' + L.vendor)) || (L.contractor && a.to.includes('CT:' + L.contractor))) && !(a.read || []).includes(L.uid));
+    return S.alerts.filter((a) => (a.to.includes(role()) || (L.emp && a.to.includes('EMP:' + L.emp)) || (L.vendor && a.to.includes('VN:' + L.vendor)) || (L.contractor && a.to.includes('CT:' + L.contractor))) && !(a.read || []).includes(L.uid));
   };
   window.readAlerts = function () { myAlerts().forEach((a) => (a.read = (a.read || []).concat(L.uid))); closeModal(); render(); };
   window.setRole = function () {};

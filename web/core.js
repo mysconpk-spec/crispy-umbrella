@@ -6488,6 +6488,22 @@ function cgNudge(uid,first,s){closeModal();if(typeof cgDm!=='function')return;cg
     :`Assalam o Alaikum ${first}, please use MYSapp daily: mark attendance from the HR button, and send bills and receipts here so they reach accounts and get paid quickly.`;
   setTimeout(()=>{const t=document.getElementById('cgIn');if(t){t.value=txt;t.dispatchEvent(new Event('input'));t.focus()}},300)}
 
+/* ---- tell people when their bill is accepted and paid (the moment MYSapp proves useful to them) ---- */
+(function(){
+  const empOf=id=>{const d=(S.dir||[]).find(x=>x.id===id);return d&&(d.type==='Employee'||/^E-/.test(id))?id:''};
+  // an alert in the bell, and (signed in) a direct MYSapp message, which also reaches the phone as a notification
+  const tell=(emp,text)=>{notifyEmp(emp,text);try{if(!cgLive())return;const p=(LIVE.groups.staff()||[]).find(x=>x.emp===emp);if(!p||p.uid===cgMe())return;
+    const room=typeof dmRoom==='function'?dmRoom(cgMe(),p.uid):'dm:'+[cgMe(),p.uid].sort().join('|');cgSendRaw(room,{text})}catch(e){}};
+  const p0=window.billPost;if(typeof p0==='function')window.billPost=billPost=function(){const id=S.ui.bp&&S.ui.bp.id;const r=p0.apply(this,arguments);
+    try{const x=(S.billIn||[]).find(y=>y.id===id);if(x&&x.status==='Posted'&&x.by&&!x.toldPosted){x.toldPosted=1;const bl=(S.bills||[]).find(b=>b.id===x.posted);
+      tell(x.by,`✅ Your bill ${x.billNo||x.id} was accepted by Accounts: ${who(x.vendor).name} ${rs(bl?bl.amount:x.total)}. You'll get a message here when it is paid.`)}}catch(e){}return r};
+  const q0=window.payPR;if(typeof q0==='function')window.payPR=payPR=function(id){const n=(S.payments||[]).length;const r=q0.apply(this,arguments);
+    try{if((S.payments||[]).length>n){const p=S.payments[S.payments.length-1],x=(S.prs||[]).find(y=>y.id===id)||{},how=`${p.mode}${p.ref?' '+p.ref:''}`;
+      const b=x.against?(S.bills||[]).find(y=>y.id===x.against):null,bi=b&&b.fromInbox?(S.billIn||[]).find(y=>y.id===b.fromInbox):null;
+      if(bi&&bi.by){tell(bi.by,`💸 Bill ${bi.billNo||bi.id} paid: ${rs(p.amount)} to ${who(p.payee).name} (${how}).`);bi.paidNote=p.id}
+      const e=empOf(p.payee);if(e&&(!bi||bi.by!==e))tell(e,`💸 ${rs(p.amount)} paid to you${x.purpose?' for '+x.purpose:''} (${how}).`)}}catch(e){}return r};
+})();
+
 /* ============ boot ============ */
 if(!window.LIVE)(function boot(){
   try{const t=localStorage.getItem(KEY);S=t?JSON.parse(t):seed()}catch(e){S=seed()}
